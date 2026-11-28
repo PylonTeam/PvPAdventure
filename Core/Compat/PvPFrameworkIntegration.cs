@@ -4,6 +4,7 @@ using PvPAdventure.Common.Game;
 using PvPAdventure.Common.Game.StatTrackers;
 using PvPAdventure.Common.Statistics;
 using PvPAdventure.Common.Travel.Beds;
+using PylonMatch.Common.Combat;
 using PylonMatch.Common.Scoreboard;
 using PvPAdventure.Common.RacePeriod;
 using Pylon.Common.SpiritAnimals;
@@ -166,10 +167,8 @@ public class AdventureMatchPlayer : ModPlayer
             ModContent.GetInstance<GameManager>().CurrentPhase != GameManager.Phase.Playing)
             return;
 
-        // Use the framework's attribution so team points and the scoreboard always credit the same
-        // player: the one who landed the killing blow, falling back to the last attacker only for
-        // indirect kills like DoTs or knockback into a hazard.
-        int killerId = Player.GetModPlayer<PvPFramework.Common.Combat.RecentDamagePlayer>()
+        // Use the same per-death result as PylonMatch's scoreboard.
+        int killerId = Player.GetModPlayer<KillCreditPlayer>()
             .ResolveKiller(damageSource.SourcePlayerIndex);
 
         if (killerId < 0 || killerId >= Main.maxPlayers || killerId == Player.whoAmI)
