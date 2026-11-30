@@ -23,6 +23,9 @@ internal sealed class CountdownEffects : IDisposable
     private const int SwordHoldDuration = 3;
     private const int FadeTick = ImpactTick + SwordSettleDuration + SwordHoldDuration;
     private const int StarCrestDelayTicks = 3;
+    private const float LastDigitFadeDuration = 8f / 60f;
+    private const float GoLabelOffset = 32f;
+    internal const float BottomReach = GoLabelOffset + 16f;
     private const int GlowSize = 48;
     private const float GateWidth = 108f;
     private const float GateHeight = 110f;
@@ -33,9 +36,6 @@ internal sealed class CountdownEffects : IDisposable
     private static readonly Color GoColor = new(229, 207, 255);
     private static readonly Color ImpactColor = new(162, 87, 255);
     private static readonly Color DigitOutline = new(20, 12, 32);
-    private static readonly Color LightDigitGold = new(255, 246, 208);
-    private static readonly Color MediumDigitGold = new(255, 229, 134);
-    private static readonly Color FinalDigitGold = new(255, 199, 58);
     private static readonly Color LeftFallback = new(151, 88, 242);
 
     private readonly CountdownClash clash = new();
@@ -48,6 +48,7 @@ internal sealed class CountdownEffects : IDisposable
         bool releasing = frame.ReleaseAge >= 0;
         float ticks = Math.Max(0, frame.ReleaseAge);
         float opacity = frame.Opacity * (1f - MathHelper.SmoothStep(0f, 1f, (ticks - 2f) / 16f));
+        float foregroundOpacity = releasing ? 0f : opacity * DigitAndStarFade(frame.Second, frame.Phase);
 
         if (opacity > .001f)
         {
@@ -56,15 +57,20 @@ internal sealed class CountdownEffects : IDisposable
                 : 0f;
             Vector2 gateSize = RoundToArtGrid(new Vector2(GateWidth, GateHeight) * frame.Scale);
             Vector2 gateCenter = SnapWorldArtPosition(frame.Center - gateSize * .5f) + gateSize * .5f;
-            DrawOrbit(frame, opacity, front: false);
+            if (foregroundOpacity > 0f)
+                DrawOrbit(frame, foregroundOpacity, front: false);
             DrawTeamGate(frame, gateCenter, gateSize, opacity, handoff);
-            DrawDigit(frame, gateCenter, ticks);
-            DrawOrbit(frame, opacity, front: true);
+            if (foregroundOpacity > 0f)
+            {
+                DrawCountdownMotes(frame, foregroundOpacity);
+                DrawDigit(frame, foregroundOpacity);
+                DrawOrbit(frame, foregroundOpacity, front: true);
+            }
         }
 
         if (!releasing) return;
 
-        if (ticks is > 0f and < 19f)
+        if (ticks is > SwordEntryTick and < 19f)
             DrawHandoff(frame, ticks);
         DrawRelease(frame, ticks, goLabel);
     }
@@ -77,6 +83,10 @@ internal sealed class CountdownEffects : IDisposable
 
     internal static float StarLight(float phase) =>
         MathHelper.SmoothStep(0f, 1f, (MathF.Sin(OrbitAngle(phase)) - .72f) / .28f);
+
+    internal static float DigitAndStarFade(int second, float phase) => second == 1
+        ? MathHelper.SmoothStep(0f, 1f, (1f - phase) / LastDigitFadeDuration)
+        : 1f;
 
     private static float OrbitAngle(float phase)
     {
@@ -93,7 +103,7 @@ internal sealed class CountdownEffects : IDisposable
         center + angle.ToRotationVector2() * radius;
 
     private static float StarVisibility(float depth) =>
-        MathHelper.SmoothStep(.02f, 1f, (depth + .28f) / 1.05f);
+        MathHelper.SmoothStep(.008f, 1f, (depth + .10f) / 1.10f);
 
     private static Color PortalTint(CountdownClashTeams teams) =>
         teams.HasViewerTint ? teams.Left.ColorAlongBlade(0f) : Violet;
@@ -117,7 +127,7 @@ internal sealed class CountdownEffects : IDisposable
             float gap = MathHelper.WrapAngle(midpoint - glint);
             float streak = MathHelper.SmoothStep(0f, 1f, 1f + gap / 1.28f)
                 * (1f - MathHelper.SmoothStep(0f, 1f, gap / .10f));
-            float depth = MathHelper.SmoothStep(.12f, 1f, (MathF.Sin(midpoint) + .38f) / 1.38f);
+            float depth = StarVisibility(MathF.Sin(midpoint));
             Vector2 next = OrbitPointAtAngle(center, radius, angle);
             DrawLine(last, next, (3.5f + 4.2f * streak) * frame.Scale,
                 Glow(aura, opacity * depth * (.12f + .52f * streak)));
@@ -142,79 +152,36 @@ internal sealed class CountdownEffects : IDisposable
         float starOpacity = opacity * StarVisibility(starDepth);
         float crest = StarLight(frame.Phase);
         Vector2 head = OrbitPointAtAngle(center, radius, glint);
-        DrawBloom(head, (13f + 10f * crest) * frame.Scale, Glow(aura, starOpacity * (.52f + .37f * crest)));
-        DrawSparkle(head, Glow(Ivory, starOpacity * .94f), .25f + .60f * crest);
+        DrawBloom(head, (11f + 19f * crest) * frame.Scale, Glow(aura, starOpacity * (.34f + .82f * crest)));
+        DrawSparkle(head, Glow(Ivory, starOpacity * (.73f + .27f * crest)), .25f + .75f * crest);
     }
 
-    private void DrawBeatPulse(in CountdownPortalFrame frame, Vector2 center)
+    private static void DrawCountdownMotes(in CountdownPortalFrame frame, float opacity)
     {
-        const float pulseDuration = .18f;
-        if (frame.Phase >= pulseDuration) return;
+        const float duration = .32f;
+        if (frame.Phase >= duration) return;
 
-        float progress = frame.Phase / pulseDuration;
-        float energy = (1f - progress) * (1f - progress) * frame.Opacity;
-        float spread = MathHelper.SmoothStep(0f, 1f, progress);
-        float scale = frame.Scale;
-        Color aura = PortalTint(frame.Teams);
-        Color ring = Color.Lerp(Lilac, aura, .32f);
-        DrawBloom(center, 91f * scale, Glow(aura, energy * .47f));
-
-        Vector2 radius = Vector2.Lerp(new Vector2(20f, 21f), new Vector2(41f, 38f), spread) * scale;
-        const int segments = 32;
-        Vector2 last = center + Vector2.UnitX * radius;
-        for (int i = 1; i <= segments; i++)
+        float progress = frame.Phase / duration;
+        float intensity = opacity * (1f - progress) * (1f - progress);
+        Vector2 origin = OrbitPoint(frame.Center, frame.Scale, 0f);
+        for (int i = 0; i < 6; i++)
         {
-            float angle = MathHelper.TwoPi * i / segments;
-            Vector2 next = center + angle.ToRotationVector2() * radius;
-            DrawLine(last, next, 2.1f * scale, Glow(ring, energy * .60f));
-            last = next;
+            Vector2 direction = (i * 2.4f).ToRotationVector2();
+            float reach = (4f + (12f + i) * progress) * frame.Scale;
+            DrawArtPixel(origin + direction * reach, Glow(i % 2 == 0 ? Lilac : Ivory, intensity * .62f));
         }
     }
 
-    private void DrawDigit(in CountdownPortalFrame frame, Vector2 gateCenter, float ticks)
+    private static void DrawDigit(in CountdownPortalFrame frame, float opacity)
     {
-        float fade = frame.Second > 0 ? 1f : 1f - MathHelper.SmoothStep(0f, 1f, ticks / 6f);
-        if (fade <= 0f) return;
-
-        float accent = frame.Second > 0 ? 1f - MathHelper.SmoothStep(0f, 1f, frame.Phase / .20f) : 0f;
         var font = FontAssets.DeathText.Value;
-        int second = Math.Max(frame.Second, 1);
-        string digit = second.ToString();
+        string digit = frame.Second.ToString();
         Vector2 size = font.MeasureString(digit);
         float scale = Math.Min(29f * frame.Scale / font.MeasureString("8").X, 39f * frame.Scale / size.X);
-        float opacity = frame.Opacity * fade;
-        Color ink = DigitInk(second, frame.Second > 0 ? frame.Phase : 1f, accent);
-        if (frame.ReleaseAge < 0)
-            DrawBeatPulse(frame, gateCenter);
-        DrawOutlinedText(digit, gateCenter, DigitOrigin(font, digit), scale, 1.85f * frame.Scale,
-            ink * opacity, DigitOutline * (.96f * opacity));
+        scale *= MathHelper.SmoothStep(1.12f, 1f, frame.Phase / .15f);
+        DrawOutlinedText(digit, frame.Center, DigitOrigin(font, digit), scale, 1.85f * frame.Scale,
+            Color.White * opacity, DigitOutline * (.96f * opacity));
     }
-
-    private static Color DigitInk(int second, float phase, float accent)
-    {
-        if (second > 4)
-            return Color.Lerp(Ivory, Color.White, accent);
-        if (second == 4)
-            return Color.White;
-
-        float duration = second switch
-        {
-            3 => .15f,
-            2 => .10f,
-            _ => 4f / 60f
-        };
-        return Color.Lerp(DigitTone(second + 1), DigitTone(second),
-            MathHelper.SmoothStep(0f, 1f, phase / duration));
-    }
-
-    private static Color DigitTone(int second) => second switch
-    {
-        1 => FinalDigitGold,
-        2 => MediumDigitGold,
-        3 => LightDigitGold,
-        4 => Color.White,
-        _ => Ivory
-    };
 
     private static Vector2 DigitOrigin(DynamicSpriteFont font, string digit)
     {
@@ -226,7 +193,7 @@ internal sealed class CountdownEffects : IDisposable
             if (!font.SpriteCharacters.TryGetValue(digit[i], out var glyph))
                 glyph = font.DefaultCharacterData;
 
-            // Match the font renderer's placement and center the drawn glyphs within the flash.
+            // Match the font renderer's placement so the drawn glyph stays centered as it grows.
             penX += i == 0 ? Math.Max(0f, glyph.Kerning.X) : font.CharacterSpacing + glyph.Kerning.X;
             Vector2 corner = new(penX + glyph.Padding.X, glyph.Padding.Y);
             min = Vector2.Min(min, corner);
@@ -244,9 +211,10 @@ internal sealed class CountdownEffects : IDisposable
         EffectParameterCollection parameters = gateEffect.Parameters;
         parameters["uTime"].SetValue(frame.Age);
         parameters["uHandoff"].SetValue(handoff);
-        parameters["uShine"].SetValue(StarLight(frame.Phase));
+        parameters["uShine"].SetValue(frame.ReleaseAge < 0
+            ? StarLight(frame.Phase) * DigitAndStarFade(frame.Second, frame.Phase)
+            : 0f);
         parameters["uTeamStrength"].SetValue(frame.Teams.HasViewerTint ? 1f : 0f);
-        parameters["uArtCells"].SetValue(gateSize / ArtPixel);
         parameters["uLeftHilt"].SetValue(BladeColor(frame.Teams.Left, LeftFallback, 0f).ToVector3());
         parameters["uLeftMiddle"].SetValue(BladeColor(frame.Teams.Left, LeftFallback, .5f).ToVector3());
         parameters["uLeftTip"].SetValue(BladeColor(frame.Teams.Left, LeftFallback, 1f).ToVector3());
@@ -279,7 +247,7 @@ internal sealed class CountdownEffects : IDisposable
     private void DrawHandoff(in CountdownPortalFrame frame, float ticks)
     {
         float travel = MathHelper.SmoothStep(0f, 1f, ticks / 14f);
-        float fade = MathHelper.SmoothStep(0f, 1f, ticks / 5f)
+        float fade = MathHelper.SmoothStep(0f, 1f, (ticks - SwordEntryTick) / 5f)
             * (1f - MathHelper.SmoothStep(0f, 1f, (ticks - 8f) / 11f));
         float separation = MathHelper.Lerp(13f, SwordOffset(ticks), travel) * frame.Scale;
         Vector2 center = frame.Center + Vector2.UnitY * (MathHelper.Lerp(2f, -8f, travel) * frame.Scale);
@@ -373,7 +341,7 @@ internal sealed class CountdownEffects : IDisposable
     {
         var font = FontAssets.DeathText.Value;
         Vector2 size = font.MeasureString(label);
-        center += Vector2.UnitY * (44f * scale);
+        center += Vector2.UnitY * (GoLabelOffset * scale);
         float glyphScale = 63f * scale / Math.Max(size.X, 1f);
         Color outline = Color.Black * (.98f * opacity);
         Color fill = Color.Lerp(GoColor, Color.White, .70f * flash) * opacity;

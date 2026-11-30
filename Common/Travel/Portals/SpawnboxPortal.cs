@@ -18,6 +18,7 @@ internal sealed class SpawnboxPortal : ModSystem
 {
     private const int FadeInTicks = 45;
     private const int Scale = 2;
+    internal const int WorldHeight = PortalNPC.PortalHeight * Scale;
     private const int Frames = 8;
     private const int ArtPixelSize = 2;
     private readonly Color[][] teamAtlasPixels = new Color[6][];
@@ -85,7 +86,7 @@ internal sealed class SpawnboxPortal : ModSystem
             return;
 
         int width = PortalNPC.PortalWidth * Scale;
-        int height = PortalNPC.PortalHeight * Scale;
+        int height = WorldHeight;
         Rectangle hitbox = new((int)bottom.X - width / 2, (int)bottom.Y - height, width, height);
         PortalDrawer.HandleMapInteraction(player, hitbox);
     }
