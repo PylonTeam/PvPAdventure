@@ -1,6 +1,6 @@
 displayName = PvP Adventure
 author = resin & Erky
-version = 1.4
+version = 1.5
 homepage = https://tpvpa.terraria.sh
 modReferences = ErkySSC, PvPFramework, PylonMatch, Pylon
 buildIgnore = *.csproj, *.user, *.md, obj\*, bin\*, .vs\*, Tests\*, Assets\Old\*, Assets\Custom\Old\*, *.psd
