@@ -2,12 +2,11 @@ using System;
 using ErkySSC.Common.RegionProtection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using PvPAdventure.Common.Game;
 using PvPAdventure.Content.Portals;
 using PvPAdventure.Core.Compat;
 using PvPAdventure.Core.Config;
-using PvPAdventure.Utilities.Xna;
 using PylonMatch.Common.Game;
+using PylonMatch.Utilities.Xna;
 using Terraria;
 using Terraria.ModLoader;
 
@@ -113,7 +112,7 @@ internal sealed class SpawnboxPortal : ModSystem
     private Texture2D GetWorldPortalTexture()
     {
         AdventurePaletteMode mode = ModContent.GetInstance<ClientConfig>().WorldPortalPalette;
-        CountdownClashTeams teams = CountdownClashTeams.CaptureForPalette(mode);
+        CountdownClashTeams teams = CountdownClashTeams.CaptureForPalette(mode == AdventurePaletteMode.ParticipatingTeams);
         int team = teams.Left.Hilt;
         if (worldAtlas != null && mode == worldAtlasMode && team == worldAtlasTeam && teams == worldAtlasTeams)
             return worldAtlas;

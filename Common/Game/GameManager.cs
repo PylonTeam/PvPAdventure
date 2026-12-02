@@ -5,16 +5,19 @@ using PvPAdventure.Common.Game.GameReporters;
 using PvPAdventure.Common.Fishing;
 using PvPAdventure.Common.Statistics;
 using PvPAdventure.Common.Statistics.UI;
+using PvPAdventure.Common.Travel.Portals;
 using PvPAdventure.Core.Compat;
-using PylonMatch.Common.Game;
+using PvPAdventure.Core.Config;
+using System;
 using System.Collections.Generic;
+using Terraria;
 using Terraria.Localization;
 using Terraria.ModLoader;
 
 namespace PvPAdventure.Common.Game;
 
 /// <summary>Adventure's event adapter. Framework owns lifecycle, clock, lobby staging and admin controls.</summary>
-public sealed class GameManager : GameEvent
+public sealed class GameManager : GameEvent, IGameCountdownPresentation
 {
     private static AdventureMatchReportingSystem Reporting => ModContent.GetInstance<AdventureMatchReportingSystem>();
     public override string Id => "pvpa";
@@ -29,6 +32,18 @@ public sealed class GameManager : GameEvent
     public Phase CurrentPhase => !IsSelected ? Phase.Inactive : Session.IsPlaying ? Phase.Playing : Phase.Waiting;
     public enum Phase { Waiting, Playing, Inactive }
     internal string CurrentMatchToken => Reporting.CurrentMatchToken;
+
+    public GameCountdownPresentation GetCountdownPresentation()
+    {
+        Rectangle area = AdventureRegionSystem.WorldArea;
+        Vector2? portalTop = area.IsEmpty
+            ? null
+            : area.Center.ToVector2() - Vector2.UnitY * SpawnboxPortal.WorldHeight;
+        float scale = MathHelper.Clamp(Math.Min(area.Width / 800f, area.Height / 480f), .5f, 1f);
+        bool participatingTeams = ModContent.GetInstance<ClientConfig>().CountdownPalette == AdventurePaletteMode.ParticipatingTeams;
+        return new(portalTop, scale, participatingTeams, AdventureRegionSystem.Contains(Main.LocalPlayer),
+            WorldGap: SpawnboxPortal.WorldHeight * .5f);
+    }
 
     public override void OnSelected()
     {
