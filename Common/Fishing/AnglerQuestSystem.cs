@@ -51,6 +51,12 @@ internal sealed class AnglerQuestSystem : ModSystem
         public int Completed => PreHardmodeCompleted + HardmodeCompleted;
     }
 
+    private sealed class TurnInItems(int questFishSlot)
+    {
+        public HashSet<int> ChangedSlots { get; } = [questFishSlot];
+        public List<(int Type, int Stack)> Pickups { get; } = [];
+    }
+
     private sealed class RewardSchedule
     {
         private readonly AnglerOrder[] early = new AnglerOrder[AnglerOrders.ChapterLength];
@@ -287,7 +293,7 @@ internal sealed class AnglerQuestSystem : ModSystem
         }
 
         bool repeat = quest.InHardmode && !carryingEarlyOrder && AnglerOrders.IsHardmodeRepeat(quest.HardmodeCompleted);
-        var changedSlots = new HashSet<int> { slot };
+        var items = new TurnInItems(slot);
         if (--player.inventory[slot].stack == 0)
             player.inventory[slot].TurnToAir();
         if (quest.InHardmode && !carryingEarlyOrder)
@@ -299,11 +305,11 @@ internal sealed class AnglerQuestSystem : ModSystem
         player.anglerQuestsFinished++;
 
         NPC angler = Main.npc[argument];
-        GiveReward(player, angler, order.Reward, order.Stack, changedSlots);
+        GiveReward(player, angler, order.Reward, order.Stack, items);
         if (!repeat)
         {
             (int type, int stack) = Rewards.GetMilestone(quest.Completed);
-            GiveReward(player, angler, type, stack, changedSlots);
+            GiveReward(player, angler, type, stack, items);
         }
         RefreshOffer(player, quest, delivered: true);
         AnglerQuestNotice notice = AnglerQuestNotice.Delivered;
@@ -313,7 +319,7 @@ internal sealed class AnglerQuestSystem : ModSystem
                 ? AnglerQuestNotice.PreHardmodeChapterFinished
                 : AnglerQuestNotice.PreHardmodeChapterFinishedCustom;
         }
-        SendView(player, quest, notice, argument, changedSlots, order.Reward);
+        SendView(player, quest, notice, argument, items, order.Reward);
     }
 
     private Quest GetQuest(Player player)
@@ -370,32 +376,43 @@ internal sealed class AnglerQuestSystem : ModSystem
             Vector2.DistanceSquared(player.Center, angler.Center) <= AnglerChatRange * AnglerChatRange;
     }
 
-    private static void GiveReward(Player player, NPC angler, int type, int stack, HashSet<int> changedSlots)
+    private static void GiveReward(Player player, NPC angler, int type, int stack, TurnInItems items)
     {
         if (type <= ItemID.None || stack <= 0)
             return;
 
         var item = new Item(type);
-        item.stack = Math.Min(stack, Math.Max(1, item.maxStack));
+        int received = Math.Min(stack, Math.Max(1, item.maxStack));
+        item.stack = received;
         for (int slot = 0; slot < RewardInventorySlots && item.maxStack > 1 && item.stack > 0; slot++)
         {
             Item existing = player.inventory[slot];
             if (existing.type == item.type && existing.stack < existing.maxStack &&
                 ItemLoader.TryStackItems(existing, item, out int transferred) && transferred > 0)
-                changedSlots.Add(slot);
+                items.ChangedSlots.Add(slot);
         }
 
-        if (item.stack <= 0)
-            return;
-
-        int emptySlot = Array.FindIndex(player.inventory, 0, RewardInventorySlots, static existing => existing.IsAir);
-        if (emptySlot >= 0)
+        if (item.stack > 0)
         {
-            player.inventory[emptySlot] = item;
-            changedSlots.Add(emptySlot);
-            return;
+            int emptySlot = Array.FindIndex(player.inventory, 0, RewardInventorySlots, static existing => existing.IsAir);
+            if (emptySlot >= 0)
+            {
+                player.inventory[emptySlot] = item;
+                items.ChangedSlots.Add(emptySlot);
+            }
+            else
+            {
+                received -= item.stack;
+                DropReward(player, angler, item);
+            }
         }
 
+        if (received > 0)
+            items.Pickups.Add((type, received));
+    }
+
+    private static void DropReward(Player player, NPC angler, Item item)
+    {
         int drop = Item.NewItem(new EntitySource_Gift(angler), player.Hitbox, item.type, item.stack, noBroadcast: true, noGrabDelay: true);
         if (Main.netMode == NetmodeID.Server && drop < Main.maxItems)
         {
@@ -406,22 +423,26 @@ internal sealed class AnglerQuestSystem : ModSystem
     }
 
     private static void SendView(Player player, Quest quest, AnglerQuestNotice notice = AnglerQuestNotice.None,
-        int dialogueNpc = -1, HashSet<int> changedSlots = null, int chapterReward = ItemID.None)
+        int dialogueNpc = -1, TurnInItems items = null, int chapterReward = ItemID.None)
     {
         var view = new AnglerQuestView(quest.Revision, quest.Offer.Order.Fish,
             quest.Completed, quest.HardmodeCompleted, quest.Offer.Status, notice,
             notice == AnglerQuestNotice.PreHardmodeChapterFinishedCustom ? chapterReward : ItemID.None);
-        SendView(player, view, dialogueNpc, changedSlots);
+        SendView(player, view, dialogueNpc, items);
     }
 
     private static void SendView(Player player, AnglerQuestView view, int dialogueNpc = -1,
-        HashSet<int> changedSlots = null)
+        TurnInItems items = null)
     {
+        var changedSlots = items?.ChangedSlots;
         if (Main.netMode == NetmodeID.SinglePlayer)
         {
             if (changedSlots?.Count > 0)
                 Recipe.FindRecipes(canDelayCheck: true);
             ApplyView(view, dialogueNpc);
+            if (items != null)
+                foreach ((int type, int stack) in items.Pickups)
+                    ShowRewardPickup(player, type, stack);
             return;
         }
 
@@ -445,6 +466,15 @@ internal sealed class AnglerQuestSystem : ModSystem
         }
         if (view.Notice == AnglerQuestNotice.PreHardmodeChapterFinishedCustom)
             packet.Write(view.ChapterReward);
+        packet.Write((byte)(items?.Pickups.Count ?? 0));
+        if (items != null)
+        {
+            foreach ((int type, int stack) in items.Pickups)
+            {
+                packet.Write(type);
+                packet.Write(stack);
+            }
+        }
         packet.Send(player.whoAmI);
     }
 
@@ -468,6 +498,15 @@ internal sealed class AnglerQuestSystem : ModSystem
         if (view.Notice == AnglerQuestNotice.PreHardmodeChapterFinishedCustom)
             view = view with { ChapterReward = reader.ReadInt32() };
         ApplyView(view, dialogueNpc);
+        int pickups = reader.ReadByte();
+        for (int i = 0; i < pickups; i++)
+            ShowRewardPickup(Main.LocalPlayer, reader.ReadInt32(), reader.ReadInt32());
+    }
+
+    private static void ShowRewardPickup(Player player, int type, int stack)
+    {
+        var item = new Item(type) { Center = player.Center, active = true };
+        PopupText.NewText(PopupTextContext.RegularItemPickup, item, stack);
     }
 
     private static void ApplyView(AnglerQuestView view, int dialogueNpc)
