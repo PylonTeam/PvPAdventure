@@ -44,7 +44,7 @@ internal sealed class AdventureMatchSession
             int slot = player.whoAmI;
             activeSlots.Add(slot);
 
-            if (liveSegments.TryGetValue(slot, out LivePlayerSegment segment))
+            if (liveSegments.TryGetValue(slot, out LivePlayerSegment segment) && segment.Player == player)
             {
                 if (discoverPlayers && PylonService.TryGetSteamId(player, out ulong currentSteamId) &&
                     currentSteamId != segment.SteamId)
@@ -56,9 +56,12 @@ internal sealed class AdventureMatchSession
                     continue;
                 }
 
-                segment.Capture(player, participants[segment.SteamId]);
+                segment.Capture(participants[segment.SteamId]);
                 continue;
             }
+
+            if (segment != null)
+                liveSegments.Remove(slot);
 
             if (!discoverPlayers || (Team)player.team == Team.None ||
                 !PylonService.TryGetSteamId(player, out ulong steamId))
@@ -73,26 +76,24 @@ internal sealed class AdventureMatchSession
 
     public void CaptureDisconnectingPlayer(Player player)
     {
-        if (player == null)
+        if (player == null || (uint)player.whoAmI >= Main.maxPlayers)
             return;
 
-        if (liveSegments.Remove(player.whoAmI, out LivePlayerSegment segment))
+        int slot = player.whoAmI;
+        if (!liveSegments.TryGetValue(slot, out LivePlayerSegment segment) || segment.Player != player)
         {
-            if (participants.TryGetValue(segment.SteamId, out ParticipantState participant))
-                segment.Capture(player, participant);
-            return;
-        }
+            // A current player may authenticate and disconnect between discovery samples.
+            if (Main.player[slot] != player || !PylonService.TryGetSteamId(player, out ulong steamId))
+                return;
 
-        // Covers a player who authenticated, played, and disconnected between discovery samples.
-        if (PylonService.TryGetSteamId(player, out ulong steamId))
-        {
             TryEnroll(player, steamId);
-            if (liveSegments.Remove(player.whoAmI, out segment) &&
-                participants.TryGetValue(segment.SteamId, out ParticipantState participant))
-            {
-                segment.Capture(player, participant);
-            }
+            if (!liveSegments.TryGetValue(slot, out segment) || segment.Player != player)
+                return;
         }
+
+        liveSegments.Remove(slot);
+        if (participants.TryGetValue(segment.SteamId, out ParticipantState participant))
+            segment.Capture(participant);
     }
 
     public CompletedAdventureMatch Complete(DateTime endUtc, PointsManager pointsManager)
@@ -148,7 +149,7 @@ internal sealed class AdventureMatchSession
         participant.UpdateIdentity(player);
         LivePlayerSegment segment = new(steamId, player, startFromZero: isNewParticipant);
         liveSegments[player.whoAmI] = segment;
-        segment.Capture(player, participant);
+        segment.Capture(participant);
     }
 
     private static Dictionary<Team, CompletedAdventureTeam> BuildTeams(PointsManager pointsManager)
@@ -289,6 +290,7 @@ internal sealed class AdventureMatchSession
         public LivePlayerSegment(ulong steamId, Player player, bool startFromZero)
         {
             SteamId = steamId;
+            Player = player;
 
             if (startFromZero)
             {
@@ -300,24 +302,25 @@ internal sealed class AdventureMatchSession
             ScoreboardEntry score = ScoreboardService.GetPlayerStats(player);
             lastKills = Math.Max(0, score.Kills);
             lastDeaths = Math.Max(0, score.Deaths);
-            lastStats = StatsReporter.CopyStats(player);
+            lastStats = StatsReporter.CopyStats(player, score.Assists);
             lastItemStats = StatsReporter.CopyItemStats(player);
         }
 
         public ulong SteamId { get; }
+        public Player Player { get; }
 
-        public void Capture(Player player, ParticipantState participant)
+        public void Capture(ParticipantState participant)
         {
-            participant.UpdateIdentity(player);
+            participant.UpdateIdentity(Player);
 
-            ScoreboardEntry score = ScoreboardService.GetPlayerStats(player);
+            ScoreboardEntry score = ScoreboardService.GetPlayerStats(Player);
             int currentKills = Math.Max(0, score.Kills);
             int currentDeaths = Math.Max(0, score.Deaths);
             participant.AddScore(Delta(currentKills, lastKills), Delta(currentDeaths, lastDeaths));
             lastKills = currentKills;
             lastDeaths = currentDeaths;
 
-            Dictionary<string, uint> currentStats = StatsReporter.CopyStats(player);
+            Dictionary<string, uint> currentStats = StatsReporter.CopyStats(Player, score.Assists);
             foreach ((string key, uint value) in currentStats)
             {
                 lastStats.TryGetValue(key, out uint previous);
@@ -325,7 +328,7 @@ internal sealed class AdventureMatchSession
             }
             lastStats = currentStats;
 
-            Dictionary<string, IDictionary<int, uint>> currentItemStats = StatsReporter.CopyItemStats(player);
+            Dictionary<string, IDictionary<int, uint>> currentItemStats = StatsReporter.CopyItemStats(Player);
             foreach ((string statKey, IDictionary<int, uint> byItem) in currentItemStats)
             {
                 lastItemStats.TryGetValue(statKey, out IDictionary<int, uint> previousByItem);
