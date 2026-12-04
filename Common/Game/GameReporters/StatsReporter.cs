@@ -8,6 +8,7 @@ namespace PvPAdventure.Common.Game.GameReporters;
 /// <summary>Shared match-stat keys and payload helpers for Pylon reporting.</summary>
 internal static class StatsReporter
 {
+    public const string Assists = "assists";
     public const string DamageDealt = "damage_dealt";
     public const string DamageTaken = "damage_taken";
     public const string ConsumablesUsed = "consumables_used";
@@ -22,8 +23,16 @@ internal static class StatsReporter
     public const string PointKills = "point_kills";
     public const string PointDeaths = "point_deaths";
 
-    public static Dictionary<string, uint> CopyStats(Player player) =>
-        player == null ? [] : player.GetModPlayer<MatchStatsPlayer>().CopyStats();
+    public static Dictionary<string, uint> CopyStats(Player player, int assists = 0)
+    {
+        if (player == null)
+            return [];
+
+        Dictionary<string, uint> stats = player.GetModPlayer<MatchStatsPlayer>().CopyStats();
+        if (assists > 0)
+            stats[Assists] = (uint)assists;
+        return stats;
+    }
 
     public static Dictionary<string, IDictionary<int, uint>> CopyItemStats(Player player) =>
         player == null ? [] : player.GetModPlayer<MatchStatsPlayer>().CopyItemStats();
