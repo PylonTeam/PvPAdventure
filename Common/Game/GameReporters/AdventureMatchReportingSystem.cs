@@ -25,7 +25,7 @@ internal sealed class AdventureMatchReportingSystem : ModSystem
         foreach (Player player in Main.ActivePlayers)
             if (player.TryGetModPlayer(out MatchStatsPlayer stats)) stats.ResetMatchStats();
         ModContent.GetInstance<PointsManager>().ResetForMatch();
-        activeMatch = new AdventureMatchSession(DateTime.UtcNow);
+        activeMatch = new AdventureMatchSession(DateTime.UtcNow, GameSession.ActiveDiagnosticsToken);
         activeMatch.CaptureActivePlayers(discoverPlayers: true);
         ModContent.GetInstance<ReeseReplayControlSystem>().StartMatchRecording(activeMatch.Token);
         if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.WorldData);

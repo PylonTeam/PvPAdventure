@@ -18,11 +18,13 @@ internal sealed class AdventureMatchSession
 {
     private readonly Dictionary<ulong, ParticipantState> participants = [];
     private readonly Dictionary<int, LivePlayerSegment> liveSegments = [];
+    private readonly string diagnosticsMatchToken;
 
-    public AdventureMatchSession(DateTime startUtc)
+    public AdventureMatchSession(DateTime startUtc, string diagnosticsMatchToken)
     {
         StartUtc = DateTime.SpecifyKind(startUtc, DateTimeKind.Utc);
         Token = Guid.NewGuid().ToString("N");
+        this.diagnosticsMatchToken = diagnosticsMatchToken;
     }
 
     public string Token { get; }
@@ -129,7 +131,8 @@ internal sealed class AdventureMatchSession
             StartUtc,
             DateTime.SpecifyKind(endUtc, DateTimeKind.Utc),
             players,
-            teams);
+            teams,
+            diagnosticsMatchToken);
     }
 
     private void TryEnroll(Player player, ulong steamId)
@@ -355,7 +358,8 @@ internal sealed record CompletedAdventureMatch(
     DateTime StartUtc,
     DateTime EndUtc,
     IReadOnlyDictionary<ulong, CompletedAdventurePlayer> Players,
-    IReadOnlyDictionary<Team, CompletedAdventureTeam> Teams);
+    IReadOnlyDictionary<Team, CompletedAdventureTeam> Teams,
+    string DiagnosticsMatchToken);
 
 internal sealed record CompletedAdventurePlayer(
     string Name,

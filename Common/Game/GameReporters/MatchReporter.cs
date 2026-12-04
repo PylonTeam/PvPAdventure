@@ -287,7 +287,10 @@ internal static class MatchReporter
             players,
             new Dictionary<string, string>(), // Tavernkeep requires metrics; an empty object adds no metric rows.
             BuildTeamsList(completedMatch.Teams, completedMatch.Players.Values),
-            null);
+            null)
+        {
+            DiagnosticsMatchToken = completedMatch.DiagnosticsMatchToken
+        };
     }
 
     private static List<MatchTeamPayload?> BuildTeamsList(
