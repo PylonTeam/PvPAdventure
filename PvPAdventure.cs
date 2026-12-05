@@ -1,5 +1,6 @@
-using PvPAdventure.Core.Net;
+using PvPAdventure.Common.BespokeTimer;
 using PvPAdventure.Common.Game;
+using PvPAdventure.Core.Net;
 using PylonMatch.Common.Scoreboard;
 using System.IO;
 using Terraria;
@@ -61,6 +62,9 @@ public class PvPAdventure : Mod
 
             case AdventurePacketIdentifier.AnglerQuest:
                 Common.Fishing.AnglerQuestSystem.HandlePacket(reader, whoAmI);
+                break;
+            case (AdventurePacketIdentifier)BespokeTimerSettings.PacketId:
+                BespokeTimerSettings.HandlePacket(reader, whoAmI);
                 break;
 
             default:

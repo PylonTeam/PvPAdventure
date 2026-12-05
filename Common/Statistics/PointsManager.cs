@@ -1,8 +1,8 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using PvPAdventure.Common.BespokeTimer;
 using PvPAdventure.Common.Bounties;
 using PvPAdventure.Common.Game.StatTrackers;
-using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 using PvPAdventure.Common.NPCs;
 using PvPAdventure.Core.Config;
 using PylonMatch.Common.Scoreboard;
@@ -20,6 +20,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.Config;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
+using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 
 namespace PvPAdventure.Common.Statistics;
 
@@ -240,16 +241,19 @@ public class PointsManager : ModSystem
             points = config.Points.Boss;
         }
 
+        // A locked boss always pays the "additional" points, every time.
+        var isLocked = BossLockEffects.IsNpcLocked(npc.type);
+
         var hasBeenDownedByThisTeam = _downedNpcs[team].Contains((short)npc.type);
 
         // This team has already downed this NPC, and it is not repeatable, don't award any points.
-        if (hasBeenDownedByThisTeam && !points.Repeatable)
+        if (hasBeenDownedByThisTeam && !points.Repeatable && !isLocked)
             return;
 
         var hasBeenDownedByAnyTeam = hasBeenDownedByThisTeam ||
                                      _downedNpcs.Values.Any(downedNpcs => downedNpcs.Contains((short)npc.type));
 
-        var pointsToAward = hasBeenDownedByAnyTeam ? points.Additional : points.First;
+        var pointsToAward = isLocked || hasBeenDownedByAnyTeam ? points.Additional : points.First;
         _points[team] += pointsToAward;
 
         _downedNpcs[team].Add((short)npc.type);

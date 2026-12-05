@@ -1,3 +1,4 @@
+using PvPAdventure.Common.BespokeTimer;
 using PvPAdventure.Content.Items.BiomeKeyMolds;
 using PvPAdventure.Content.Portals;
 using PvPAdventure.Core.Config;
@@ -588,7 +589,9 @@ public static class AdventureDropDatabase
                     ItemID.WormHook
                 ));
                 break;
-
+            case NPCID.CultistBoss:
+                npcLoot.RemoveWhere(drop => true); // Removes all drops
+                break;
             case NPCID.SkeletronHead:
                 npcLoot.Add(ItemDropRule.Common(ItemID.GoldenKey, 1, 2, 2));
                 npcLoot.Add(ItemDropRule.Common(ItemID.Marrow, 1000, 1000, 1000));
@@ -764,6 +767,8 @@ public static class AdventureDropDatabase
                 npcLoot.Add(ItemDropRule.Common(ItemID.ThornHook, 1, 1, 1));
                 break;
         }
+        if (BossLockEffects.IsLockableBoss(npc.type))
+            BossLockEffects.GateDropsBehindLock(npc, npcLoot);
     }
 
 }

@@ -7,11 +7,11 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 
-namespace PvPAdventure.Common.NPCs;
+namespace PvPAdventure.Common.BespokeTimer;
 
 /// <summary>
-/// - Automatically spawns an undefeated mechanical boss at night
-/// - The bosses spawn at dungeon entrance
+/// - Spawns an undefeated mechanical boss at the dungeon entrance when the progression's mech spawn timer ends
+/// - While the mech lock timer runs, keeps spawning one undefeated mechanical boss per night
 /// </summary>
 public class MechBossSpawnSystem : ModSystem
 {
@@ -62,11 +62,23 @@ public class MechBossSpawnSystem : ModSystem
             }
         }
     }
+    public bool SpawnRandomUndefeatedMechBoss()
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+            return false;
+
+        int boss = ChooseMechanicalBoss();
+        if (boss == -1)
+            return false;
+
+        SpawnMechanicalBoss(boss);
+        return true;
+    }
 
     private bool ShouldSpawnMechBoss()
     {
         return !Main.dayTime &&
-               Main.hardMode &&
+               BespokeProgression.IsStage(BespokeProgression.MechLock) && // only while the mech lock timer runs
                !NPC.AnyNPCs(NPCID.TheDestroyer) &&
                !NPC.AnyNPCs(NPCID.Retinazer) &&
                !NPC.AnyNPCs(NPCID.Spazmatism) &&
