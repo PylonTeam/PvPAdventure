@@ -19,7 +19,6 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.Config;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
-using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 
 namespace PvPAdventure.Common.Statistics;
 
@@ -200,29 +199,14 @@ public class PointsManager : ModSystem
         }
     }
 
-    private void VisualizePointChange(int change, Team team, Vector2 at, string defeated = null)
+    private void ShowPointCombatText(int change, Team team, Vector2 at)
     {
-
-        foreach (var player in Main.ActivePlayers)
-        {
-            if ((Team)player.team == team)
-                ChatHelper.SendChatMessageToClient(firstPersonMessage, Main.teamColor[(int)team], player.whoAmI);
-            else if (thirdPersonMessage != null)
-                ChatHelper.SendChatMessageToClient(thirdPersonMessage, Main.teamColor[(int)team], player.whoAmI);
-        }
         NetMessage.SendData(MessageID.CombatTextString,
             text: NetworkText.FromLiteral(FormatPointsVisually(change)),
             number: (int)Main.teamColor[(int)team].PackedValue,
             number2: at.X,
             number3: at.Y
         );
-        foreach (var player in Main.ActivePlayers)
-        {
-            if ((Team)player.team == team)
-                ChatHelper.SendChatMessageToClient(firstPersonMessage, Main.teamColor[(int)team], player.whoAmI);
-            else if (thirdPersonMessage != null)
-                ChatHelper.SendChatMessageToClient(thirdPersonMessage, Main.teamColor[(int)team], player.whoAmI);
-        }
     }
 
     public void AwardNpcKillToTeam(Team team, NPC npc)
@@ -257,7 +241,7 @@ public class PointsManager : ModSystem
         _downedNpcs[team].Add((short)npc.type);
 
         // If this is part of the Eater of Worlds, mark ALL parts as defeated.
-        // This specialization is not needed for The Destroyer -- only it's head is ever marked as a boss.
+        // This specialization is not needed for The Destroyer -- only its head is ever marked as a boss.
         if (BossPartUtilities.IsPartOfEaterOfWorlds((short)npc.type))
         {
             _downedNpcs[team].Add(NPCID.EaterofWorldsHead);
@@ -265,20 +249,11 @@ public class PointsManager : ModSystem
             _downedNpcs[team].Add(NPCID.EaterofWorldsTail);
         }
 
-                string fullName;
-
-        if (npc.type == NPCID.Retinazer || npc.type == NPCID.Spazmatism)
         if (npc.type == NPCID.Retinazer || npc.type == NPCID.Spazmatism)
         {
             _downedNpcs[team].Add(NPCID.Spazmatism);
             _downedNpcs[team].Add(NPCID.Retinazer);
-            fullName = "The Twins";
-            }
-            else
-            {
-                fullName = npc.FullName;
-            }
-    }
+        }
 
         ShowPointCombatText(pointsToAward, team, npc.position);
 
