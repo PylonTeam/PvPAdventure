@@ -1,18 +1,23 @@
 using Terraria;
+using Terraria.ModLoader;
 
 namespace PvPAdventure.Common.Game.StatTrackers;
 
 /// <summary>
 /// Keeps track of PvP damage dealt, damage taken, and weapon damage during a match.
 /// </summary>
-internal static class DamageTracker
+internal sealed class DamageTracker : ModPlayer
 {
-    public static void RecordPostHurt(Player victim, Player.HurtInfo info)
+    // OnHurt runs for both surviving and lethal hits. PostHurt skips lethal hits.
+    public override void OnHurt(Player.HurtInfo info)
     {
-        if (victim == null || !info.PvP || info.DamageSource.SourcePlayerIndex == -1)
+        if (!info.PvP || info.DamageSource == null)
             return;
 
-        Player attacker = Main.player[info.DamageSource.SourcePlayerIndex];
-        MatchStatsPlayer.RecordServerDamage(attacker, victim, info);
+        int attackerSlot = info.DamageSource.SourcePlayerIndex;
+        if ((uint)attackerSlot >= Main.maxPlayers)
+            return;
+
+        MatchStatsPlayer.RecordServerDamage(Main.player[attackerSlot], Player, info);
     }
 }
