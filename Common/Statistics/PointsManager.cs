@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using PvPAdventure.Common.BespokeTimer;
 using PvPAdventure.Common.Game.StatTrackers;
 using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 using PvPAdventure.Common.NPCs;
@@ -18,6 +19,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.Config;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
+using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 
 namespace PvPAdventure.Common.Statistics;
 
@@ -198,14 +200,29 @@ public class PointsManager : ModSystem
         }
     }
 
-    private static void ShowPointCombatText(int change, Team team, Vector2 at)
+    private void VisualizePointChange(int change, Team team, Vector2 at, string defeated = null)
     {
+
+        foreach (var player in Main.ActivePlayers)
+        {
+            if ((Team)player.team == team)
+                ChatHelper.SendChatMessageToClient(firstPersonMessage, Main.teamColor[(int)team], player.whoAmI);
+            else if (thirdPersonMessage != null)
+                ChatHelper.SendChatMessageToClient(thirdPersonMessage, Main.teamColor[(int)team], player.whoAmI);
+        }
         NetMessage.SendData(MessageID.CombatTextString,
             text: NetworkText.FromLiteral(FormatPointsVisually(change)),
             number: (int)Main.teamColor[(int)team].PackedValue,
             number2: at.X,
             number3: at.Y
         );
+        foreach (var player in Main.ActivePlayers)
+        {
+            if ((Team)player.team == team)
+                ChatHelper.SendChatMessageToClient(firstPersonMessage, Main.teamColor[(int)team], player.whoAmI);
+            else if (thirdPersonMessage != null)
+                ChatHelper.SendChatMessageToClient(thirdPersonMessage, Main.teamColor[(int)team], player.whoAmI);
+        }
     }
 
     public void AwardNpcKillToTeam(Team team, NPC npc)
@@ -222,16 +239,19 @@ public class PointsManager : ModSystem
             points = config.Points.Boss;
         }
 
+        // A locked boss always pays the "additional" points, every time.
+        var isLocked = BossLockEffects.IsNpcLocked(npc.type);
+
         var hasBeenDownedByThisTeam = _downedNpcs[team].Contains((short)npc.type);
 
         // This team has already downed this NPC, and it is not repeatable, don't award any points.
-        if (hasBeenDownedByThisTeam && !points.Repeatable)
+        if (hasBeenDownedByThisTeam && !points.Repeatable && !isLocked)
             return;
 
         var hasBeenDownedByAnyTeam = hasBeenDownedByThisTeam ||
                                      _downedNpcs.Values.Any(downedNpcs => downedNpcs.Contains((short)npc.type));
 
-        var pointsToAward = hasBeenDownedByAnyTeam ? points.Additional : points.First;
+        var pointsToAward = isLocked || hasBeenDownedByAnyTeam ? points.Additional : points.First;
         _points[team] += pointsToAward;
 
         _downedNpcs[team].Add((short)npc.type);
@@ -245,11 +265,20 @@ public class PointsManager : ModSystem
             _downedNpcs[team].Add(NPCID.EaterofWorldsTail);
         }
 
+                string fullName;
+
+        if (npc.type == NPCID.Retinazer || npc.type == NPCID.Spazmatism)
         if (npc.type == NPCID.Retinazer || npc.type == NPCID.Spazmatism)
         {
             _downedNpcs[team].Add(NPCID.Spazmatism);
             _downedNpcs[team].Add(NPCID.Retinazer);
-        }
+            fullName = "The Twins";
+            }
+            else
+            {
+                fullName = npc.FullName;
+            }
+    }
 
         ShowPointCombatText(pointsToAward, team, npc.position);
 
