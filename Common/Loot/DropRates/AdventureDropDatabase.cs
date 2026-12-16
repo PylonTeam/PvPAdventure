@@ -1,3 +1,4 @@
+using PvPAdventure.Common.BespokeTimer;
 using PvPAdventure.Content.Items.BiomeKeyMolds;
 using PvPAdventure.Content.Portals;
 using PvPAdventure.Core.Config;
@@ -6,7 +7,6 @@ using Terraria;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 using Terraria.ModLoader;
-using PvPAdventure.Content.Items.BrokenShadowFlameItems;
 
 namespace PvPAdventure.Common.Loot.DropRates;
 
@@ -23,6 +23,16 @@ public static class AdventureDropDatabase
         public bool CanDrop(DropAttemptInfo info) => !Main.hardMode;
         public bool CanShowItemDropInUI() => true;
         public string GetConditionDescription() => "Drops pre-hardmode";
+    
+    }
+    public class DownedAnyMechBoss : IItemDropRuleCondition
+    {
+        public bool CanDrop(DropAttemptInfo info) =>
+            NPC.downedMechBoss1 || NPC.downedMechBoss2 || NPC.downedMechBoss3;
+
+        public bool CanShowItemDropInUI() => true;
+
+        public string GetConditionDescription() => "Drops after defeating any mechanical boss";
     }
 
     private static void ModifyDropRate(IItemDropRule rule, int type, int numerator, int denominator)
@@ -60,6 +70,9 @@ public static class AdventureDropDatabase
 
         foreach (var drop in drops)
             ModifyDropRate(drop, ItemID.MagnetSphere, 1, 20);
+
+        foreach (var drop in drops)
+            ModifyDropRate(drop, ItemID.Yelets, 1, 20);
 
         switch (npc.type)
         {
@@ -189,11 +202,13 @@ public static class AdventureDropDatabase
             case NPCID.GoblinSummoner:
                 npcLoot.RemoveWhere(drop => true); // Removes all drops
                 npcLoot.Add(ItemDropRule.Common(ItemID.GoldCoin, 1, 3, 3));
-                npcLoot.Add(ItemDropRule.OneFromOptions(1,
-                    ModContent.ItemType<BrokenShadowFlameBow>(),
-                    ModContent.ItemType<BrokenShadowFlameKnife>(),
-                    ModContent.ItemType<BrokenShadowFlameHexDoll>()
-                ));
+                npcLoot.Add(
+                    new FewFromRulesRule(1, 1,
+                        ItemDropRule.Common(ItemID.ShadowFlameBow),
+                        ItemDropRule.Common(ItemID.ShadowFlameKnife),
+                        ItemDropRule.Common(ItemID.ShadowFlameHexDoll)
+                    )
+                );
                 break;
 
             case NPCID.Moth:
@@ -272,10 +287,12 @@ public static class AdventureDropDatabase
                 break;
 
             case NPCID.AngryTrapper:
-                foreach (var drop in drops)
-                {
-                    ModifyDropRate(drop, ItemID.Uzi, 1, 15);
-                }
+                npcLoot.RemoveWhere(rule => RuleDropsItem(rule, ItemID.Uzi));
+                npcLoot.Add(ItemDropRule.ByCondition(
+                    new DownedAnyMechBoss(),
+                    ItemID.Uzi,
+                    chanceDenominator: 10,
+                    chanceNumerator: 1));
                 npcLoot.Add(ItemDropRule.Common(ItemID.Vine, 1, 1, 1));
                 break;
             case NPCID.DesertDjinn:
@@ -432,7 +449,37 @@ public static class AdventureDropDatabase
 
                 npcLoot.Add(ItemDropRule.Common(ItemID.BeetleHusk, 1, 12, 16));
                 break;
+            case NPCID.Pumpking:
+                npcLoot.RemoveWhere(drop => drop is LeadingConditionRule);
+                var jackLauncher = ItemDropRule.Common(ItemID.JackOLanternLauncher);
+                jackLauncher.OnSuccess(ItemDropRule.Common(ItemID.ExplosiveJackOLantern, 1, 60, 99), hideLootReport: true);
 
+                var candyRifle = ItemDropRule.Common(ItemID.CandyCornRifle);
+                candyRifle.OnSuccess(ItemDropRule.Common(ItemID.CandyCorn, 1, 60, 99), hideLootReport: true);
+
+                npcLoot.Add(
+                    new FewFromRulesRule(3, 1,
+                        ItemDropRule.Common(ItemID.RavenStaff),
+                        ItemDropRule.Common(ItemID.BatScepter),
+                        ItemDropRule.Common(ItemID.TheHorsemansBlade),
+                        ItemDropRule.Common(ItemID.ScytheWhip),
+                        jackLauncher,
+                        candyRifle
+                    )
+                );
+                break;
+
+            case NPCID.MourningWood:
+                npcLoot.RemoveWhere(drop => drop is LeadingConditionRule);
+
+                npcLoot.Add(ItemDropRule.Common(ItemID.SpookyWood, 1, 400, 500));
+
+                var stakeLauncher = ItemDropRule.Common(ItemID.StakeLauncher, 2);
+                stakeLauncher.OnSuccess(ItemDropRule.Common(ItemID.Stake, 1, 60, 99), hideLootReport: true);
+                npcLoot.Add(stakeLauncher);
+
+                npcLoot.Add(ItemDropRule.Common(ItemID.NecromanticScroll, 2));
+                break;
             case NPCID.QueenSlimeBoss:
                 // Remove the big loot pool -- we will re-create it ourselves.
                 npcLoot.RemoveWhere(drop => drop is LeadingConditionRule);
@@ -542,7 +589,9 @@ public static class AdventureDropDatabase
                     ItemID.WormHook
                 ));
                 break;
-
+            case NPCID.CultistBoss:
+                npcLoot.RemoveWhere(drop => true); // Removes all drops
+                break;
             case NPCID.SkeletronHead:
                 npcLoot.Add(ItemDropRule.Common(ItemID.GoldenKey, 1, 2, 2));
                 npcLoot.Add(ItemDropRule.Common(ItemID.Marrow, 1000, 1000, 1000));
@@ -618,6 +667,11 @@ public static class AdventureDropDatabase
                         ItemDropRule.Common(ItemID.HoundiusShootius)
                     )
                 );
+                npcLoot.Add(ItemDropRule.Common(ItemID.Steak, 1, 1, 1));
+                foreach (var drop in drops)
+                {
+                    ModifyDropRate(drop, ItemID.ChesterPetItem, 1, 1);
+                }
                 break;
 
             case NPCID.DukeFishron:
@@ -713,6 +767,8 @@ public static class AdventureDropDatabase
                 npcLoot.Add(ItemDropRule.Common(ItemID.ThornHook, 1, 1, 1));
                 break;
         }
+        if (BossLockEffects.IsLockableBoss(npc.type))
+            BossLockEffects.GateDropsBehindLock(npc, npcLoot);
     }
 
 }

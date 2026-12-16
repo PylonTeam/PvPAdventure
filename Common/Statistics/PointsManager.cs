@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using PvPAdventure.Common.BespokeTimer;
 using PvPAdventure.Common.Game.StatTrackers;
 using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 using PvPAdventure.Common.NPCs;
@@ -199,7 +200,7 @@ public class PointsManager : ModSystem
         }
     }
 
-    private static void ShowPointCombatText(int change, Team team, Vector2 at)
+    private void ShowPointCombatText(int change, Team team, Vector2 at)
     {
         NetMessage.SendData(MessageID.CombatTextString,
             text: NetworkText.FromLiteral(FormatPointsVisually(change)),
@@ -223,22 +224,25 @@ public class PointsManager : ModSystem
             points = config.Points.Boss;
         }
 
+        // A locked boss always pays the "additional" points, every time.
+        var isLocked = BossLockEffects.IsNpcLocked(npc.type);
+
         var hasBeenDownedByThisTeam = _downedNpcs[team].Contains((short)npc.type);
 
         // This team has already downed this NPC, and it is not repeatable, don't award any points.
-        if (hasBeenDownedByThisTeam && !points.Repeatable)
+        if (hasBeenDownedByThisTeam && !points.Repeatable && !isLocked)
             return;
 
         var hasBeenDownedByAnyTeam = hasBeenDownedByThisTeam ||
                                      _downedNpcs.Values.Any(downedNpcs => downedNpcs.Contains((short)npc.type));
 
-        var pointsToAward = hasBeenDownedByAnyTeam ? points.Additional : points.First;
+        var pointsToAward = isLocked || hasBeenDownedByAnyTeam ? points.Additional : points.First;
         _points[team] += pointsToAward;
 
         _downedNpcs[team].Add((short)npc.type);
 
         // If this is part of the Eater of Worlds, mark ALL parts as defeated.
-        // This specialization is not needed for The Destroyer -- only it's head is ever marked as a boss.
+        // This specialization is not needed for The Destroyer -- only its head is ever marked as a boss.
         if (BossPartUtilities.IsPartOfEaterOfWorlds((short)npc.type))
         {
             _downedNpcs[team].Add(NPCID.EaterofWorldsHead);
