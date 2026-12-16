@@ -1,5 +1,6 @@
 using PvPAdventure.Common.Game.StatTrackers;
 using PvPAdventure.Common.Statistics;
+using PylonMatch.Common.Game;
 using PylonMatch.Common.Scoreboard;
 using System;
 using System.Collections.Generic;
@@ -40,7 +41,8 @@ internal sealed class AdventureMatchSession
 
         foreach (Player player in Main.ActivePlayers)
         {
-            if (player?.active != true || player.whoAmI is < 0 or >= Main.maxPlayers)
+            if (player?.active != true || player.whoAmI is < 0 or >= Main.maxPlayers ||
+                GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
                 continue;
 
             int slot = player.whoAmI;
@@ -78,7 +80,8 @@ internal sealed class AdventureMatchSession
 
     public void CaptureDisconnectingPlayer(Player player)
     {
-        if (player == null || (uint)player.whoAmI >= Main.maxPlayers)
+        if (player == null || (uint)player.whoAmI >= Main.maxPlayers ||
+            GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
             return;
 
         int slot = player.whoAmI;

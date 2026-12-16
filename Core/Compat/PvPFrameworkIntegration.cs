@@ -5,6 +5,7 @@ using PvPAdventure.Common.Game.StatTrackers;
 using PvPAdventure.Common.Statistics;
 using PvPAdventure.Common.Travel.Beds;
 using PylonMatch.Common.Combat;
+using PylonMatch.Common.Game;
 using PylonMatch.Common.Scoreboard;
 using PvPAdventure.Common.RacePeriod;
 using Pylon.Common.SpiritAnimals;
@@ -77,8 +78,11 @@ public class PvPFrameworkIntegration : ModSystem
         new(animation.StartFrame, animation.FrameCount, animation.FrameDelay,
             animation.ScaleWithHorizontalSpeed);
 
-    private static void AwardNpcKill(Player player, NPC npc) =>
-        ModContent.GetInstance<PointsManager>().AwardNpcKillToTeam((Team)player.team, npc);
+    private static void AwardNpcKill(Player player, NPC npc)
+    {
+        if (!GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
+            ModContent.GetInstance<PointsManager>().AwardNpcKillToTeam((Team)player.team, npc);
+    }
 
     private static void RecordBossDamage(Player player, uint damage, int itemType) =>
         MatchStatsPlayer.RecordServerStat(player, MatchStatKey.BossDamageDealt, damage, itemType);

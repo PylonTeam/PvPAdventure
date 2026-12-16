@@ -4,6 +4,7 @@ using PvPAdventure.Common.Game.StatTrackers;
 using BossDisplaySettings = PvPFramework.Common.NPCs.BossDisplaySettings;
 using PvPAdventure.Common.NPCs;
 using PvPAdventure.Core.Config;
+using PylonMatch.Common.Game;
 using PylonMatch.Common.Scoreboard;
 using System;
 using System.Collections.Generic;
@@ -259,6 +260,9 @@ public class PointsManager : ModSystem
 
     public void AwardPlayerKillToTeam(Player killer, Player victim)
     {
+        if (GameIntegration.IsExcludedFromMatchStats(killer.whoAmI) || GameIntegration.IsExcludedFromMatchStats(victim.whoAmI))
+            return;
+
         var config = ModContent.GetInstance<ServerConfig>();
         var killerTeam = (Team)killer.team;
 

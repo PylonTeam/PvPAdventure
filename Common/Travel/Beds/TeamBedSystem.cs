@@ -4,6 +4,7 @@ using ErkySSC.Common.SSC;
 using PvPAdventure.Common.Travel.Portals;
 using PvPAdventure.Core.Config;
 using PvPAdventure.Core.Utilities;
+using PylonMatch.Common.Game;
 using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
@@ -243,8 +244,8 @@ internal sealed class TeamBedSystem : ModSystem
             return;
 
         Team destroyedTeam = bedTeams.TryGetValue(origin, out Team team) ? team : Team.None;
-        Team destroyerTeam = GetDestroyerTeam(origin, destroyedTeam);
-        bool enemyDestroyed = destroyerTeam != Team.None;
+        Player destroyer = GetDestroyer(origin, destroyedTeam);
+        bool enemyDestroyed = destroyer != null;
 
         bool removed = bedTeams.Remove(origin);
         bedOwners.Remove(origin);
@@ -258,7 +259,8 @@ internal sealed class TeamBedSystem : ModSystem
         if (!enemyDestroyed)
             return;
 
-        AwardBedKillPoints(destroyerTeam, origin);
+        if (!GameIntegration.IsExcludedFromMatchStats(destroyer.whoAmI) && !GameIntegration.IsExcludedFromMatchStats(ownerId))
+            AwardBedKillPoints((Team)destroyer.team, origin);
 
         Vector2 bedWorldPos = new(origin.X * 16f + 8f, origin.Y * 16f + 8f);
         TeamBedNetHandler.SendBedDestructionFx(bedWorldPos.X, bedWorldPos.Y, killed: true);
@@ -278,7 +280,7 @@ internal sealed class TeamBedSystem : ModSystem
             currentBedTarget.Remove(playerId);
     }
 
-    private Team GetDestroyerTeam(Point origin, Team destroyedTeam)
+    private Player GetDestroyer(Point origin, Team destroyedTeam)
     {
         foreach ((int playerId, var target) in currentBedTarget)
         {
@@ -299,10 +301,10 @@ internal sealed class TeamBedSystem : ModSystem
             if (playerTeam == Team.None || playerTeam == destroyedTeam)
                 continue;
 
-            return playerTeam;
+            return player;
         }
 
-        return Team.None;
+        return null;
     }
 
     internal static bool TryGetBedOriginFromTile(int x, int y, out Point origin)

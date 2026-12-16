@@ -2,6 +2,7 @@ using PvPAdventure.Common.Game.GameReporters;
 using PvPAdventure.Common.Game.StatTrackers;
 using PvPAdventure.Common.Statistics;
 using PylonMatch.Common.EndScreen;
+using PylonMatch.Common.Game;
 using PylonMatch.Common.Scoreboard;
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,8 @@ internal static class AdventureEndScreenExtension
         };
         PointsManager points = ModContent.GetInstance<PointsManager>();
 
-        IEnumerable<Player> activePlayers = Main.player.Where(player => player?.active == true);
+        Player[] activePlayers = Main.player.Where(player => player?.active == true &&
+            !GameIntegration.IsExcludedFromMatchStats(player.whoAmI)).ToArray();
         Team[] activeTeams = activePlayers.Select(player => (Team)player.team)
             .Where(team => team != Team.None).Distinct().OrderBy(team => team).ToArray();
 

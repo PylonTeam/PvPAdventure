@@ -1,5 +1,6 @@
 using PvPAdventure.Common.Game.GameReporters;
 using PvPAdventure.Core.Net;
+using PylonMatch.Common.Game;
 using System.Collections.Generic;
 using System.IO;
 using Terraria;
@@ -76,7 +77,7 @@ internal sealed class MatchStatsPlayer : ModPlayer
     public void ApplyDelta(MatchStatKey statKey, int itemKey, uint amount)
     {
         string key = StatsReporter.GetStatKey(statKey);
-        if (string.IsNullOrWhiteSpace(key) || amount == 0)
+        if (string.IsNullOrWhiteSpace(key) || amount == 0 || GameIntegration.IsExcludedFromMatchStats(Player.whoAmI))
             return;
 
         AddStat(key, amount);
@@ -155,7 +156,8 @@ internal sealed class MatchStatsPlayer : ModPlayer
         if ((Team)attacker.team == Team.None || (Team)victim.team == Team.None || attacker.team == victim.team)
             return;
 
-        if (info.Damage <= 0)
+        if (info.Damage <= 0 || GameIntegration.IsExcludedFromMatchStats(attacker.whoAmI)
+            || GameIntegration.IsExcludedFromMatchStats(victim.whoAmI))
             return;
 
         uint damage = (uint)info.Damage;
