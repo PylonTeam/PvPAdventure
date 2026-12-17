@@ -29,6 +29,7 @@ public sealed class GameManager : GameEvent, IGameCountdownPresentation
     public override bool ManagesStartingRegion => true;
     public override bool ManagesLobbyStaging => false;
     public override bool UsesStartSettings => false;
+    public override bool UsesStartCountdownInput => true;
     public override IReadOnlyList<GameOption> ManagerOptions =>
         [.. BespokeTimerOptions.Options, .. TeamPointsSettings.Options];
     public override Rectangle GetTimerHoverBounds(Rectangle panel) => Scoreline.GetHoverBounds(panel);
