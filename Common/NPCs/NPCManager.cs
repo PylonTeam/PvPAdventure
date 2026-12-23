@@ -252,7 +252,6 @@ public class NPCRules : GlobalNPC
         }
 
         RemoveAnyNPCsCalls(NPCID.WyvernHead);
-        RemoveAnyNPCsCalls(NPCID.Mothron);
         RemoveAnyNPCsCalls(NPCID.BigMimicCorruption);
         RemoveAnyNPCsCalls(NPCID.BigMimicCrimson);
         RemoveAnyNPCsCalls(NPCID.BigMimicHallow);

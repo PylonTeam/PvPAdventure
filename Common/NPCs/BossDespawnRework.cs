@@ -1,73 +1,88 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System;
+using System.IO;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 
 namespace PvPAdventure.Common.NPCs;
 
 /// <summary>
-/// This makes bosses not despawn when too far away from a nearby player. Instead, they will go back to their spawn position if a player is not close enough for them to aggro
+/// Stops bosses despawning when players are far away. With nobody in aggro range, they return to their spawn position.
 /// </summary>
 internal class BossDespawnRework : GlobalNPC
 {
     public override bool InstancePerEntity => true;
 
-    private const float AggroRangeTiles = 400f;
-    private const float AggroRange = AggroRangeTiles * 16f;
-    private const float GolemLeashRangeTiles = 175f;
-    private const float GolemLeashRange = GolemLeashRangeTiles * 16f;
-    private const float CultistLeashRangeTiles = 300f;
-    private const float CultistLeashRange = CultistLeashRangeTiles * 16f;
-    private const double DespawnAtDawnTicks = 600.0;
+    private const float AggroRange = 400f * 16f;
+    private const float CultistLeashRange = 300f * 16f;
 
+    // Skeletron gives up when its target is 2000px away on either axis. Stay safely inside that.
+    private const float SkeletronVanillaRange = 1800f;
+    private const float SkeletronDespawnState = 3f;
+
+    // Vanilla deletes the Wall of Flesh very close to the map edge, so turn well before that.
+    private const float WallTurnMargin = 60f * 16f;
+
+    private const double DespawnAtDawnTicks = 600.0;
     private const float ReturnSpeed = 12f;
+    private const float ChaseSpeed = 12f;
     private const int ResumeTimeLeft = 3600;
+
     private Vector2 spawnCenter;
     private bool initialized;
     private bool wasAway;
     private bool golemChildrenSpawned;
     private bool despawningForDawn;
-    private static bool IsTrackedNonBoss(NPC npc) => npc.type is
-        NPCID.PlanterasHook or
-        NPCID.Golem or
-        NPCID.GolemHead or
-        NPCID.GolemHeadFree or
-        NPCID.GolemFistLeft or
-        NPCID.GolemFistRight;
 
-    private static bool IsGolemPart(NPC npc) => npc.type is
-        NPCID.Golem or
-        NPCID.GolemHead or
-        NPCID.GolemHeadFree or
-        NPCID.GolemFistLeft or
-        NPCID.GolemFistRight;
+    // Original physics flags, saved while we override them
+    private bool overridingPhysics;
+    private bool oldNoGravity;
+    private bool oldNoTileCollide;
 
     private static bool IsTracked(NPC npc) =>
-        npc.boss || IsTrackedNonBoss(npc);
+        npc.boss || npc.type == NPCID.PlanterasHook || GolemAggroRework.IsGolemPart(npc);
 
-    private static bool IsWallOfFlesh(NPC npc) =>
-        npc.type == NPCID.WallofFlesh || npc.type == NPCID.WallofFleshEye;
+    // Kept alive, but otherwise left to vanilla (they follow their head)
+    private static bool IsSkeletronLimb(NPC npc) => npc.type is
+        NPCID.SkeletronHand or NPCID.PrimeCannon or NPCID.PrimeSaw or
+        NPCID.PrimeVice or NPCID.PrimeLaser;
+
+    private static bool IsSkeletronHead(NPC npc) =>
+        npc.type is NPCID.SkeletronHead or NPCID.SkeletronPrime;
 
     private static bool IsNocturnal(NPC npc) => npc.type is
-        NPCID.EyeofCthulhu or
-        NPCID.TheDestroyer or
-        NPCID.SkeletronHead or
-        NPCID.Retinazer or
-        NPCID.Spazmatism or
-        NPCID.SkeletronPrime or
+        NPCID.EyeofCthulhu or NPCID.TheDestroyer or NPCID.SkeletronHead or
+        NPCID.Retinazer or NPCID.Spazmatism or NPCID.SkeletronPrime or
         NPCID.HallowBoss;
 
     private static bool TeleportsHome(NPC npc) => npc.type is
-        NPCID.Golem or
-        NPCID.KingSlime or
-        NPCID.Deerclops or
-        NPCID.QueenSlimeBoss;
-    public override bool CheckActive(NPC npc)
+        NPCID.Golem or NPCID.KingSlime or NPCID.Deerclops or NPCID.QueenSlimeBoss;
+
+    public override bool CheckActive(NPC npc) =>
+        !IsTracked(npc) && !IsSkeletronLimb(npc);
+
+    public override void OnSpawn(NPC npc, IEntitySource source)
+    {
+        spawnCenter = npc.Center;
+        initialized = true;
+    }
+
+    public override void SendExtraAI(NPC npc, BitWriter bitWriter, BinaryWriter binaryWriter)
     {
         if (IsTracked(npc))
-            return false;
+            binaryWriter.WriteVector2(spawnCenter);
+    }
 
-        return base.CheckActive(npc);
+    public override void ReceiveExtraAI(NPC npc, BitReader bitReader, BinaryReader binaryReader)
+    {
+        if (!IsTracked(npc))
+            return;
+
+        spawnCenter = binaryReader.ReadVector2();
+        initialized = true;
     }
 
     public override bool PreAI(NPC npc)
@@ -75,86 +90,61 @@ internal class BossDespawnRework : GlobalNPC
         if (!IsTracked(npc))
             return true;
 
-        if (IsWallOfFlesh(npc))
-        {
-            if (npc.type == NPCID.WallofFlesh)
-                npc.localAI[1] = 0f;
-
-            if (HasNearbyPlayer(npc))
-            {
-                ResumeVanillaAI(npc);
-                return true;
-            }
-
-            wasAway = true;
-            npc.velocity = Vector2.Zero;
-            npc.netUpdate = true;
-            return false;
-        }
-
-        if (npc.type == NPCID.CultistBoss)
-        {
-            var pause = npc.GetGlobalNPC<BossPausePeriod>();
-
-            if (HasNearbyPlayer(npc))
-            {
-                pause.ForceUnpause(npc);
-                ResumeVanillaAI(npc);
-                return true;
-            }
-
-            wasAway = true;
-            pause.ForcePause(npc);
-            npc.netUpdate = true;
-            return true;
-        }
-
         if (!initialized)
         {
             spawnCenter = npc.Center;
             initialized = true;
         }
 
+        if (npc.type == NPCID.WallofFlesh || npc.type == NPCID.WallofFleshEye)
+            return WallPreAI(npc);
+
+        if (npc.type == NPCID.CultistBoss)
+            return CultistPreAI(npc);
+
         if (IsNocturnal(npc) && Main.dayTime && Main.time >= DespawnAtDawnTicks)
         {
-            npc.active = false;
-            despawningForDawn = true;
+            DespawnForDawn(npc);
             return false;
         }
 
         if (npc.type == NPCID.Golem && !golemChildrenSpawned)
+            SpawnGolemParts(npc);
+
+        Player player = FindNearestPlayer(npc, LeashRange(npc));
+
+        if (player == null)
         {
-            golemChildrenSpawned = true;
-            var source = npc.GetSource_FromAI();
-            NPC.NewNPC(source, (int)npc.Center.X - 84, (int)npc.Center.Y - 9, NPCID.GolemFistLeft);
-            NPC.NewNPC(source, (int)npc.Center.X + 78, (int)npc.Center.Y - 9, NPCID.GolemFistRight);
-            NPC.NewNPC(source, (int)npc.Center.X - 3, (int)npc.Center.Y - 57, NPCID.GolemHead);
-            npc.localAI[0] = 1f;
-            NPC.golemBoss = npc.whoAmI;
+            ReturnHome(npc);
+            return false;
         }
 
-        if (HasNearbyPlayer(npc))
+        RestorePhysics(npc);
+
+        if (IsSkeletronHead(npc))
         {
-            ResumeVanillaAI(npc);
-            return true;
+            npc.target = player.whoAmI;
+
+            // Undo the despawn state if it was already set
+            if (npc.ai[1] == SkeletronDespawnState)
+            {
+                npc.ai[1] = 0f;
+                npc.ai[2] = 0f;
+                npc.netUpdate = true;
+            }
+
+            // Too far for vanilla AI: chase with our own movement so it never sets the state
+            Vector2 offset = player.Center - npc.Center;
+            if (Math.Abs(offset.X) > SkeletronVanillaRange || Math.Abs(offset.Y) > SkeletronVanillaRange)
+            {
+                OverridePhysics(npc);
+                npc.velocity = offset.SafeNormalize(Vector2.Zero) * ChaseSpeed;
+                return false;
+            }
         }
 
-        wasAway = true;
-
-        if (TeleportsHome(npc))
-        {
-            npc.Center = spawnCenter;
-            npc.velocity = Vector2.Zero;
-        }
-        else
-        {
-            npc.noGravity = true;
-            npc.noTileCollide = true;
-            MoveTowardSpawn(npc);
-        }
-
-        npc.netUpdate = true;
-        return false;
+        ResumeVanillaAI(npc);
+        return true;
     }
 
     public override void PostAI(NPC npc)
@@ -163,11 +153,9 @@ internal class BossDespawnRework : GlobalNPC
             return;
 
         if (despawningForDawn)
-        {
-            despawningForDawn = false;
             return;
-        }
 
+        // Safety net for vanilla code that deactivates a living boss
         if (!npc.active && npc.life > 0)
         {
             npc.active = true;
@@ -176,6 +164,129 @@ internal class BossDespawnRework : GlobalNPC
 
         if (npc.type == NPCID.WallofFlesh)
             npc.localAI[1] = 0f;
+    }
+
+    private bool WallPreAI(NPC npc)
+    {
+        if (npc.type == NPCID.WallofFlesh)
+        {
+            npc.localAI[1] = 0f;
+            TurnAtWorldEdge(npc);
+        }
+
+        if (FindNearestPlayer(npc, AggroRange) != null)
+        {
+            ResumeVanillaAI(npc);
+            return true;
+        }
+
+        wasAway = true;
+        npc.velocity = Vector2.Zero;
+        npc.netUpdate = true;
+        return false;
+    }
+
+    private static void TurnAtWorldEdge(NPC npc)
+    {
+        bool hitLeft = npc.velocity.X < 0f && npc.Center.X <= WallTurnMargin;
+        bool hitRight = npc.velocity.X > 0f && npc.Center.X >= Main.maxTilesX * 16f - WallTurnMargin;
+
+        if (!hitLeft && !hitRight)
+            return;
+
+        // Vanilla keeps moving in whichever direction velocity.X points
+        npc.velocity.X = -npc.velocity.X;
+        npc.direction = npc.spriteDirection = Math.Sign(npc.velocity.X);
+        npc.netUpdate = true;
+    }
+
+    private bool CultistPreAI(NPC npc)
+    {
+        var pause = npc.GetGlobalNPC<BossPausePeriod>();
+
+        if (FindNearestPlayer(npc, CultistLeashRange) != null)
+        {
+            pause.ForceUnpause(npc);
+            ResumeVanillaAI(npc);
+        }
+        else
+        {
+            wasAway = true;
+            pause.ForcePause(npc);
+            npc.netUpdate = true;
+        }
+
+        return true;
+    }
+
+    private void DespawnForDawn(NPC npc)
+    {
+        // The server decides, then tells clients
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+            return;
+
+        despawningForDawn = true;
+        npc.active = false;
+
+        if (Main.netMode == NetmodeID.Server)
+            NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+    }
+
+    private void SpawnGolemParts(NPC npc)
+    {
+        golemChildrenSpawned = true;
+        npc.localAI[0] = 1f; // stops vanilla spawning them again
+        NPC.golemBoss = npc.whoAmI;
+
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+            return;
+
+        var source = npc.GetSource_FromAI();
+        NPC.NewNPC(source, (int)npc.Center.X - 84, (int)npc.Center.Y - 9, NPCID.GolemFistLeft);
+        NPC.NewNPC(source, (int)npc.Center.X + 78, (int)npc.Center.Y - 9, NPCID.GolemFistRight);
+        NPC.NewNPC(source, (int)npc.Center.X - 3, (int)npc.Center.Y - 57, NPCID.GolemHead);
+    }
+
+    private void ReturnHome(NPC npc)
+    {
+        wasAway = true;
+        Vector2 toSpawn = spawnCenter - npc.Center;
+
+        if (TeleportsHome(npc) || toSpawn.LengthSquared() <= ReturnSpeed * ReturnSpeed)
+        {
+            npc.Center = spawnCenter;
+            npc.velocity = Vector2.Zero;
+        }
+        else
+        {
+            OverridePhysics(npc);
+            npc.velocity = Vector2.Normalize(toSpawn) * ReturnSpeed;
+        }
+
+        npc.netUpdate = true;
+    }
+
+    private void OverridePhysics(NPC npc)
+    {
+        if (!overridingPhysics)
+        {
+            oldNoGravity = npc.noGravity;
+            oldNoTileCollide = npc.noTileCollide;
+            overridingPhysics = true;
+        }
+
+        npc.noGravity = true;
+        npc.noTileCollide = true;
+    }
+
+    private void RestorePhysics(NPC npc)
+    {
+        if (!overridingPhysics)
+            return;
+
+        npc.noGravity = oldNoGravity;
+        npc.noTileCollide = oldNoTileCollide;
+        overridingPhysics = false;
     }
 
     private void ResumeVanillaAI(NPC npc)
@@ -194,39 +305,35 @@ internal class BossDespawnRework : GlobalNPC
         }
 
         npc.timeLeft = ResumeTimeLeft;
-
         npc.TargetClosest(faceTarget: true);
         npc.netUpdate = true;
     }
 
-    private static bool HasNearbyPlayer(NPC npc)
+    private static float LeashRange(NPC npc) =>
+        GolemAggroRework.IsGolemPart(npc) ? GolemAggroRework.AggroRange : AggroRange;
+
+    private static Player FindNearestPlayer(NPC npc, float range)
     {
-        float range = IsGolemPart(npc) ? GolemLeashRange
-            : npc.type == NPCID.CultistBoss ? CultistLeashRange
-            : AggroRange;
-        float rangeSquared = range * range;
+        Player nearest = null;
+        float best = range * range;
 
         for (int i = 0; i < Main.maxPlayers; i++)
         {
             Player p = Main.player[i];
-            if (p.active && !p.dead && Vector2.DistanceSquared(npc.Center, p.Center) <= rangeSquared)
-                return true;
-        }
-        return false;
-    }
+            if (!p.active || p.dead)
+                continue;
 
-    private void MoveTowardSpawn(NPC npc)
-    {
-        Vector2 toSpawn = spawnCenter - npc.Center;
+            if (GolemAggroRework.IsGolemPart(npc) && !GolemAggroRework.CanAggro(npc, p))
+                continue;
 
-        if (toSpawn.LengthSquared() <= ReturnSpeed * ReturnSpeed)
-        {
-            npc.Center = spawnCenter;
-            npc.velocity = Vector2.Zero;
+            float distance = Vector2.DistanceSquared(npc.Center, p.Center);
+            if (distance <= best)
+            {
+                best = distance;
+                nearest = p;
+            }
         }
-        else
-        {
-            npc.velocity = Vector2.Normalize(toSpawn) * ReturnSpeed;
-        }
+
+        return nearest;
     }
 }
