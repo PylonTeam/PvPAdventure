@@ -1,4 +1,4 @@
-using PvPAdventure.Common.BespokeTimer;
+using PvPAdventure.Common.ProgressionLock;
 using PvPAdventure.Common.Game;
 using PvPAdventure.Core.Net;
 using PylonMatch.Common.Scoreboard;
@@ -59,8 +59,8 @@ public class PvPAdventure : Mod
             case AdventurePacketIdentifier.AnglerQuest:
                 Common.Fishing.AnglerQuestSystem.HandlePacket(reader, whoAmI);
                 break;
-            case (AdventurePacketIdentifier)BespokeTimerSettings.PacketId:
-                BespokeTimerSettings.HandlePacket(reader, whoAmI);
+            case (AdventurePacketIdentifier)ProgressionLockSettings.PacketId:
+                ProgressionLockSettings.HandlePacket(reader, whoAmI);
                 break;
 
             default:

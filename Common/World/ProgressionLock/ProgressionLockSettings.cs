@@ -10,35 +10,30 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 
-namespace PvPAdventure.Common.BespokeTimer;
+namespace PvPAdventure.Common.ProgressionLock;
 
-public class BespokeTimerSettings : ModSystem
+/// <summary>
+/// The adjustable lengths of the lock timer and the end timer found in Game Manager sliders
+/// </summary>
+public class ProgressionLockSettings : ModSystem
 {
     public const byte PacketId = 201;
-    public const int WofSpawnIndex = 0;
-    public const int WofLockIndex = 1;
-    public const int MechLockIndex = 2;
-    public const int PlanteraLockIndex = 3;
-    public const int EndOfGameIndex = 4;
-    public const int Count = 5;
+
+    public const int LockTimerIndex = 0;
+    public const int EndOfGameIndex = 1;
+    public const int Count = 2;
 
     private const int Minute = 60 * 60;
 
     private static readonly int[] Defaults =
     [
-        (35 * 60 + 15) * 60, // Wall of Flesh spawns (start of night 2)
-        25 * Minute,         // Wall of Flesh lock / mechanical boss spawn
-        50 * Minute,         // Mechanical bosses lock / Plantera spawn
-        25 * Minute,         // Plantera lock / Golem spawn
-        45 * Minute          // End of game
+        (2 * 60 + 15) * Minute,
+        45 * Minute             
     ];
 
     private static readonly int[] Ticks = (int[])Defaults.Clone();
 
-    public static int WofSpawn => Ticks[WofSpawnIndex];
-    public static int WofLock => Ticks[WofLockIndex];
-    public static int MechLock => Ticks[MechLockIndex];
-    public static int PlanteraLock => Ticks[PlanteraLockIndex];
+    public static int LockTimer => Ticks[LockTimerIndex];
     public static int EndOfGame => Ticks[EndOfGameIndex];
 
     public static int GetTicks(int index) => Ticks[index];
@@ -56,7 +51,7 @@ public class BespokeTimerSettings : ModSystem
 
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
-            ModPacket packet = ModContent.GetInstance<BespokeTimerSettings>().Mod.GetPacket();
+            ModPacket packet = ModContent.GetInstance<ProgressionLockSettings>().Mod.GetPacket();
             packet.Write(PacketId);
             packet.Write((byte)index);
             packet.Write(ticks);
@@ -99,14 +94,14 @@ public class BespokeTimerSettings : ModSystem
 
     public override void OnWorldUnload() => Array.Copy(Defaults, Ticks, Count);
 
-    public override void SaveWorldData(TagCompound tag) => tag["bespokeTimers"] = (int[])Ticks.Clone();
+    public override void SaveWorldData(TagCompound tag) => tag["progressionLockTimers"] = (int[])Ticks.Clone();
 
     public override void LoadWorldData(TagCompound tag)
     {
-        if (!tag.ContainsKey("bespokeTimers"))
+        if (!tag.ContainsKey("progressionLockTimers"))
             return;
 
-        int[] saved = tag.GetIntArray("bespokeTimers");
+        int[] saved = tag.GetIntArray("progressionLockTimers");
         for (int i = 0; i < Count && i < saved.Length; i++)
             Ticks[i] = ClampTicks(saved[i]);
     }
@@ -124,41 +119,32 @@ public class BespokeTimerSettings : ModSystem
     }
 }
 
-public static class BespokeTimerOptions
+public static class ProgressionLockOptions
 {
     public static IReadOnlyList<GameOption> Options =>
     [
         new GameOption("PvP Adventure : Timers", ""),
-        Timer(BespokeTimerSettings.WofSpawnIndex, "Wall of Flesh spawn",
-            "Time until the Wall of Flesh spawns", ItemID.GuideVoodooDoll),
-        Timer(BespokeTimerSettings.WofLockIndex, "Wall of Flesh lock",
-            "Time to defeat the Wall of Flesh before it locks. Leftover time becomes the mechanical boss spawn timer.",
-            ItemID.GuideVoodooDoll),
-        Timer(BespokeTimerSettings.MechLockIndex, "Mechanical bosses lock",
-            "Time to defeat all three mechanical bosses before they lock. Leftover time becomes the Plantera spawn timer.",
-            ItemID.MechanicalWorm),
-        Timer(BespokeTimerSettings.PlanteraLockIndex, "Plantera lock",
-            "Time to defeat Plantera before it locks. Leftover time becomes the Golem spawn timer.",
-            ItemID.TempleKey),
-        Timer(BespokeTimerSettings.EndOfGameIndex, "End of game",
-            "Time left once the final boss has spawned or a boss has locked", ItemID.Stopwatch),
+        Timer(ProgressionLockSettings.LockTimerIndex, "Lock timer",
+            "Time until progression locks at the world's current stage (before the Wall of Flesh, or before Plantera). The end timer starts after it.",
+            ItemID.GoldenKey),
+        Timer(ProgressionLockSettings.EndOfGameIndex, "End of game",
+            "Time between the lock and the end of the game", ItemID.Stopwatch),
     ];
 
     private static GameOption Timer(int index, string name, string tooltip, int icon) =>
         GameOption.Slider(name, tooltip,
             1, GameSession.MaxDurationTicks / 60, 1,
-            () => BespokeTimerSettings.GetSeconds(index),
-            value => BespokeTimerSettings.SetLocal(index, (int)value),
-            Value: () => GameTimerUISystem.FormatTime(BespokeTimerSettings.GetTicks(index)),
+            () => ProgressionLockSettings.GetSeconds(index),
+            value => ProgressionLockSettings.SetLocal(index, (int)value),
+            Value: () => GameTimerUISystem.FormatTime(ProgressionLockSettings.GetTicks(index)),
             isDisabled: () => GameSession.Instance.IsRunning) with
         {
             SliderButtonIncrement = 60,
             Icon = TextureAssets.Item[icon],
             SliderInputParser = ParseTime,
             SliderInputFormatter = value => GameTimerUISystem.FormatTime((int)value * 60),
-            SliderCommitted = value => BespokeTimerSettings.Request(index, (int)value * 60)
+            SliderCommitted = value => ProgressionLockSettings.Request(index, (int)value * 60)
         };
-
     private static float? ParseTime(string text)
     {
         if (string.IsNullOrWhiteSpace(text))

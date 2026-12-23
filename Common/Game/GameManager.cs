@@ -2,48 +2,51 @@ using ErkySSC.Common.AdminTools;
 using Microsoft.Xna.Framework;
 using PvPAdventure.Common.Game.GameReporters;
 using PvPAdventure.Common.Fishing;
+using PvPAdventure.Common.ProgressionLock;
 using PvPAdventure.Common.Statistics;
 using PvPAdventure.Common.Statistics.UI;
 using PvPAdventure.Common.Travel.Portals;
 using PvPAdventure.Core.Compat;
 using PvPAdventure.Core.Config;
+using PylonMatch.Common.Game;
 using System;
 using System.Collections.Generic;
 using Terraria;
 using Terraria.Localization;
 using Terraria.ModLoader;
-using PvPAdventure.Common.BespokeTimer;
-using PylonMatch.Common.Game;
-
 namespace PvPAdventure.Common.Game;
 
 /// <summary>Adventure's event adapter. Framework owns lifecycle, clock, lobby staging and admin controls.</summary>
-public sealed class GameManager : GameEvent, IGameCountdownPresentation
+public sealed class GameManager : GameEvent
 {
     private static AdventureMatchReportingSystem Reporting => ModContent.GetInstance<AdventureMatchReportingSystem>();
     public override string Id => "pvpa";
     public override string DisplayName => "PvP Adventure";
-    public override string ManagerTooltip => Language.GetTextValue("Mods.PvPAdventure.GameManager.InfoTooltip");
     public override int Priority => 100;
     public override string StartingRegionKey => AdventureRegionSystem.RegionKey;
     public override bool ManagesStartingRegion => true;
     public override bool ManagesLobbyStaging => false;
-    public override bool UsesStartSettings => false;
-    public override bool UsesStartCountdownInput => true;
+    public override bool UsesGameDurationSetting => false;
     public override IReadOnlyList<GameOption> ManagerOptions =>
-        [.. BespokeTimerOptions.Options, .. TeamPointsSettings.Options];
+        [.. ProgressionLockOptions.Options, .. TeamPointsSettings.Options];
     public override Rectangle GetTimerHoverBounds(Rectangle panel) => Scoreline.GetHoverBounds(panel);
     public Phase CurrentPhase => !IsSelected ? Phase.Inactive : Session.IsPlaying ? Phase.Playing : Phase.Waiting;
     public enum Phase { Waiting, Playing, Inactive }
     internal string CurrentMatchToken => Reporting.CurrentMatchToken;
-    public override void DrawTimerDecoration(Rectangle panel, float opacity) =>
-        BespokeProgressionTimerUI.Draw(panel, opacity);
 
-    public override string TimerTooltip => BespokeProgressionTimerUI.GetTooltip() ?? base.TimerTooltip;
+    // Lock timer / end timer
+    public override void DrawTimerDecoration(Rectangle panel, float opacity) =>
+        ProgressionLockTimerUI.Draw(panel, opacity);
+
+    public override string TimerTooltip => ProgressionLockTimerUI.GetTooltip() ?? base.TimerTooltip;
+
+    // Overtime
+    public override string TimerText => ProgressionLockSystem.OvertimeText ?? base.TimerText;
+    public override Color TimerTextColor => ProgressionLockSystem.IsOvertime ? new Color(255, 70, 70) : base.TimerTextColor;
 
     public override void OnClockExpired()
     {
-        if (!BespokeProgression.HandleExpiry(this))
+        if (!ProgressionLockSystem.HandleExpiry(this))
             base.OnClockExpired();
     }
 
@@ -70,7 +73,7 @@ public sealed class GameManager : GameEvent, IGameCountdownPresentation
         Reporting.Begin();
         AdventureWorldRules.SetTimeFrozen(false);
         AnglerQuestSystem.BeginMatch();
-        BespokeProgression.Begin(this); // starts the Wall of Flesh spawn timer
+        ProgressionLockSystem.Begin(this);
     }
 
     protected override void OnEnded()
@@ -83,7 +86,7 @@ public sealed class GameManager : GameEvent, IGameCountdownPresentation
     public override void Tick()
     {
         Reporting.Tick();
-        BespokeProgression.Tick(this);
+        ProgressionLockSystem.Tick(this);
     }
 
     public override void OnDeselected()
