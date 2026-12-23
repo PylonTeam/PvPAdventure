@@ -17,14 +17,6 @@ internal static class ServerConfigDefaults
     internal const int TravelPortalCreationTimePreHardmodeSeconds = 10;
     internal const int TeleportCooldownSeconds = 0;
 
-    internal const int LifeFruitChanceDenominator = 1;
-    internal const int LifeFruitExpertChanceDenominator = 1;
-    internal const int LifeFruitMinimumDistanceBetween = 1;
-    internal const int PlanteraBulbChanceDenominator = 12;
-    internal const int ChlorophyteSpreadChanceModifier = 100;
-    internal const int ChlorophyteGrowChanceModifier = 70;
-    internal const int ChlorophyteGrowLimitModifier = 60000;
-
     internal static List<ServerConfig.ShopItem> CreateShopItems() =>
     [
         ShopItem(ItemID.Wood, Item.buyPrice(silver: 2)),

@@ -1,6 +1,4 @@
-﻿using PvPAdventure.Common.Game;
-using PvPAdventure.Core.Config;
-using Terraria;
+﻿using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -130,48 +128,6 @@ internal sealed class DebugChlorophyteScan : ModSystem
             _scanDeepJungleGrass = 0;
         }
 
-        // Exactly once per minute by default.
-        if (Main.GameUpdateCount % (60 * 60) != 0)
-            return;
-
-        bool isPlaying = ModContent.GetInstance<GameManager>().CurrentPhase == GameManager.Phase.Playing;
-        bool isHardmode = Main.hardMode;
-        bool oneMechDefeated = NPC.downedMechBoss1 || NPC.downedMechBoss2 || NPC.downedMechBoss3;
-        bool canChloroSpawn = isPlaying && isHardmode && oneMechDefeated;
-
-        if (!canChloroSpawn)
-        {
-            string reason = false switch
-            {
-                _ when !isPlaying => "game phase is not Playing",
-                _ when !isHardmode => "world is not Hardmode",
-                _ when !oneMechDefeated => "no mechanical boss defeated",
-                _ => "unknown"
-            };
-
-            //Log.Chat($"Chloro cannot spawn. Reason: {reason}");
-            return;
-        }
-
-        var cfg = ModContent.GetInstance<ServerConfig>().WorldGeneration;
-
-        int seedDen = cfg.ChlorophyteGrowChanceModifier;
-        int spreadN = cfg.ChlorophyteSpreadChanceModifier;
-        int limit = cfg.ChlorophyteGrowLimitModifier;
-
-        float seedChance = 1f / seedDen;
-        float spreadAttemptChance = spreadN == 1 ? 0f : (spreadN - 1f) / spreadN;
-
-        long idx = (long)_scanY * Main.maxTilesX + _scanX;
-        long total = (long)Main.maxTilesX * Main.maxTilesY;
-        float scan = total <= 0 ? 0f : (float)idx / total;
-
-        string msg =
-            $"[ChloroDbg] ore={_lastOre} brick={_lastBrick} jungleGrass={_lastJungleGrass} deepJungleGrass={_lastDeepJungleGrass} mud={_lastMud} " +
-            $"scan={scan:P0} deepGateY={deepGate:0} hardMode={Main.hardMode} " +
-            $"seedDen={seedDen} seedChance={seedChance:P2} spreadN={spreadN} spreadAttemptChance={spreadAttemptChance:P0} limit={limit}";
-
-        //Log.Chat(msg);
     }
 }
 

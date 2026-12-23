@@ -77,12 +77,6 @@ public sealed class ServerConfig : ModConfig
     [DefaultValue(true)]
     public bool BroadcastWeatherMessages = true;
 
-    [Header("WorldGen")]
-    [HeaderIcon(ItemID.WorldGlobe)]
-    [BackgroundColor(114, 90, 46)]
-    [Expand(false, false)]
-    public WorldGenerationConfig WorldGeneration = new();
-
     public override void OnLoaded()
     {
         Points ??= new();
@@ -95,7 +89,6 @@ public sealed class ServerConfig : ModConfig
         FishingSystem.RestoreMissingValues();
         AnglerRewards ??= new();
         AnglerRewards.RestoreMissingValues();
-        WorldGeneration ??= new();
         InvasionSizes ??= ServerConfigDefaults.CreateInvasionSizes();
     }
 
@@ -252,39 +245,6 @@ public sealed class ServerConfig : ModConfig
         [Range(0, 60)]
         [DefaultValue(ServerConfigDefaults.TeleportCooldownSeconds)]
         public int TeleportCooldownSeconds = ServerConfigDefaults.TeleportCooldownSeconds;
-    }
-
-    public sealed class WorldGenerationConfig
-    {
-        [ConfigIcon(ItemID.LifeFruit)]
-        [DefaultValue(ServerConfigDefaults.LifeFruitChanceDenominator)]
-        public int LifeFruitChanceDenominator = ServerConfigDefaults.LifeFruitChanceDenominator;
-
-        [ConfigIcon(ItemID.LifeFruit)]
-        [DefaultValue(ServerConfigDefaults.LifeFruitExpertChanceDenominator)]
-        public int LifeFruitExpertChanceDenominator = ServerConfigDefaults.LifeFruitExpertChanceDenominator;
-
-        [ConfigIcon(ItemID.LifeFruit)]
-        [DefaultValue(ServerConfigDefaults.LifeFruitMinimumDistanceBetween)]
-        public int LifeFruitMinimumDistanceBetween = ServerConfigDefaults.LifeFruitMinimumDistanceBetween;
-
-        [ConfigIcon(nameof(Ass.ConfigPlanterasBulb))]
-        [DefaultValue(ServerConfigDefaults.PlanteraBulbChanceDenominator)]
-        public int PlanteraBulbChanceDenominator = ServerConfigDefaults.PlanteraBulbChanceDenominator;
-
-        [ConfigIcon(ItemID.ChlorophyteOre)]
-        [DefaultValue(ServerConfigDefaults.ChlorophyteSpreadChanceModifier)]
-        public int ChlorophyteSpreadChanceModifier = ServerConfigDefaults.ChlorophyteSpreadChanceModifier;
-
-        [ConfigIcon(ItemID.ChlorophyteOre)]
-        [Range(1, 1000)]
-        [DefaultValue(ServerConfigDefaults.ChlorophyteGrowChanceModifier)]
-        public int ChlorophyteGrowChanceModifier = ServerConfigDefaults.ChlorophyteGrowChanceModifier;
-
-        [ConfigIcon(ItemID.ChlorophyteOre)]
-        [Range(1, 999999)]
-        [DefaultValue(ServerConfigDefaults.ChlorophyteGrowLimitModifier)]
-        public int ChlorophyteGrowLimitModifier = ServerConfigDefaults.ChlorophyteGrowLimitModifier;
     }
 
     public sealed class InvasionSizeValue
