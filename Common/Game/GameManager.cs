@@ -17,16 +17,18 @@ using Terraria.ModLoader;
 namespace PvPAdventure.Common.Game;
 
 /// <summary>Adventure's event adapter. Framework owns lifecycle, clock, lobby staging and admin controls.</summary>
-public sealed class GameManager : GameEvent
+public sealed class GameManager : GameEvent, IGameCountdownPresentation
 {
     private static AdventureMatchReportingSystem Reporting => ModContent.GetInstance<AdventureMatchReportingSystem>();
     public override string Id => "pvpa";
     public override string DisplayName => "PvP Adventure";
+    public override string ManagerTooltip => Language.GetTextValue("Mods.PvPAdventure.GameManager.InfoTooltip");
     public override int Priority => 100;
     public override string StartingRegionKey => AdventureRegionSystem.RegionKey;
     public override bool ManagesStartingRegion => true;
     public override bool ManagesLobbyStaging => false;
     public override bool UsesStartSettings => false;
+    public override bool UsesStartCountdownInput => true;
     public override IReadOnlyList<GameOption> ManagerOptions =>
         [.. ProgressionLockOptions.Options, .. TeamPointsSettings.Options];
     public override Rectangle GetTimerHoverBounds(Rectangle panel) => Scoreline.GetHoverBounds(panel);
