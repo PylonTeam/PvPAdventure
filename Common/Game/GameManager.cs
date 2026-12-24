@@ -26,7 +26,7 @@ public sealed class GameManager : GameEvent
     public override string StartingRegionKey => AdventureRegionSystem.RegionKey;
     public override bool ManagesStartingRegion => true;
     public override bool ManagesLobbyStaging => false;
-    public override bool UsesGameDurationSetting => false;
+    public override bool UsesStartSettings => false;
     public override IReadOnlyList<GameOption> ManagerOptions =>
         [.. ProgressionLockOptions.Options, .. TeamPointsSettings.Options];
     public override Rectangle GetTimerHoverBounds(Rectangle panel) => Scoreline.GetHoverBounds(panel);
