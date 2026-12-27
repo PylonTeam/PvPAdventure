@@ -6,45 +6,30 @@ using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
-namespace PvPAdventure.Common.BespokeTimer;
+
+namespace PvPAdventure.Common.ProgressionLock;
 
 /// <summary>
-/// What a "locked" boss does once its lock timer has run out without it being defeated. Mostly just giving points and not dropping its loot normally
+/// What a "locked" boss does once the lock timer has run out (see <see cref="ProgressionLockSystem"/>).
 /// </summary>
 public class BossLockEffects : ModSystem
 {
+    // True only while vanilla runs NPCLoot for a locked boss.
     private static bool _suppressWorldEffects;
-
-    private static bool _mech1, _mech2, _mech3, _mechAny;
-
     public static bool IsLockableBoss(int npcType) =>
-        npcType is NPCID.WallofFlesh or NPCID.TheDestroyer or NPCID.Retinazer
-            or NPCID.Spazmatism or NPCID.SkeletronPrime or NPCID.Plantera;
-
+        npcType is NPCID.WallofFlesh or NPCID.Plantera;
     public static bool IsNpcLocked(int npcType) => npcType switch
     {
-        NPCID.WallofFlesh => BespokeProgression.WallOfFleshLocked,
-        NPCID.TheDestroyer or NPCID.Retinazer or NPCID.Spazmatism or NPCID.SkeletronPrime
-            => BespokeProgression.MechBossesLocked,
-        NPCID.Plantera => BespokeProgression.PlanteraLocked,
+        NPCID.WallofFlesh => ProgressionLockSystem.WallOfFleshLocked,
+        NPCID.Plantera => ProgressionLockSystem.PlanteraLocked,
         _ => false
     };
 
-    public static void OnBossLocked(int boss)
-    {
-        if (boss != 1)
-            return;
-
-        _mech1 = NPC.downedMechBoss1;
-        _mech2 = NPC.downedMechBoss2;
-        _mech3 = NPC.downedMechBoss3;
-        _mechAny = NPC.downedMechBossAny;
-    }
+    /// <summary>
+    /// Wraps every drop rule of a lockable boss in a condition that is only true while the boss isn't locked.
+    /// </summary>
     public static void GateDropsBehindLock(NPC npc, NPCLoot npcLoot)
     {
-        if (npc.type is NPCID.TheDestroyer or NPCID.Retinazer or NPCID.Spazmatism or NPCID.SkeletronPrime)
-            return;
-
         var existing = npcLoot.Get().ToList();
         npcLoot.RemoveWhere(_ => true);
 
@@ -61,7 +46,6 @@ public class BossLockEffects : ModSystem
         public bool CanShowItemDropInUI() => true;
         public string GetConditionDescription() => "Unless the boss is locked";
     }
-    
 
     public override void Load()
     {
@@ -71,11 +55,7 @@ public class BossLockEffects : ModSystem
         On_ChatHelper.BroadcastChatMessage += BroadcastChatMessageHook;
     }
 
-    public override void OnWorldUnload()
-    {
-        _suppressWorldEffects = false;
-        _mech1 = _mech2 = _mech3 = _mechAny = false;
-    }
+    public override void OnWorldUnload() => _suppressWorldEffects = false;
     private static void NpcLootHook(On_NPC.orig_NPCLoot orig, NPC self)
     {
         if (!IsNpcLocked(self.type))
@@ -114,7 +94,7 @@ public class BossLockEffects : ModSystem
         if (_suppressWorldEffects)
         {
             string message = text?.ToString() ?? "";
-            if (message.Contains("jungle grows restless") || message.Contains("echoing from the dungeon"))
+            if (message.Contains("echoing from the dungeon"))
                 return;
         }
 
@@ -127,50 +107,19 @@ public class BossLockEffects : ModSystem
 
         bool changed = false;
 
-        if (BespokeProgression.WallOfFleshLocked && Main.hardMode)
+        if (ProgressionLockSystem.WallOfFleshLocked && Main.hardMode)
         {
             Main.hardMode = false;
             changed = true;
         }
 
-        if (BespokeProgression.PlanteraLocked && NPC.downedPlantBoss)
+        if (ProgressionLockSystem.PlanteraLocked && NPC.downedPlantBoss)
         {
             NPC.downedPlantBoss = false;
             changed = true;
         }
 
-        if (BespokeProgression.MechBossesLocked)
-        {
-            changed |= Restore(ref NPC.downedMechBoss1, _mech1);
-            changed |= Restore(ref NPC.downedMechBoss2, _mech2);
-            changed |= Restore(ref NPC.downedMechBoss3, _mech3);
-            changed |= Restore(ref NPC.downedMechBossAny, _mechAny);
-        }
-
         if (changed && Main.netMode == NetmodeID.Server)
             NetMessage.SendData(MessageID.WorldData);
     }
-
-    private static bool Restore(ref bool flag, bool value)
-    {
-        if (flag == value)
-            return false;
-
-        flag = value;
-        return true;
-    }
-}
-public class ChlorophyteLock : GlobalTile
-{
-    private static bool Locked(int type) =>
-        type == TileID.Chlorophyte && BespokeProgression.MechBossesLocked;
-
-    public override bool CanKillTile(int i, int j, int type, ref bool blockDamaged) =>
-        !Locked(type);
-
-    public override bool CanReplace(int i, int j, int type, int tileTypeBeingPlaced) =>
-        !Locked(type);
-
-    public override bool CanExplode(int i, int j, int type) =>
-        !Locked(type);
 }

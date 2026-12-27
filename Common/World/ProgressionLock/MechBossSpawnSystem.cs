@@ -7,11 +7,11 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 
-namespace PvPAdventure.Common.BespokeTimer;
+namespace PvPAdventure.Common.ProgressionLock;
 
 /// <summary>
-/// - Spawns an undefeated mechanical boss at the dungeon entrance when the progression's mech spawn timer ends
-/// - While the mech lock timer runs, keeps spawning one undefeated mechanical boss per night
+/// - Spawns one undefeated mechanical boss per night at the dungeon entrance
+/// - Only while the game's lock / end timers are running, and only once the Wall of Flesh has been defeated (hardmode)
 /// </summary>
 public class MechBossSpawnSystem : ModSystem
 {
@@ -62,23 +62,12 @@ public class MechBossSpawnSystem : ModSystem
             }
         }
     }
-    public bool SpawnRandomUndefeatedMechBoss()
-    {
-        if (Main.netMode == NetmodeID.MultiplayerClient)
-            return false;
-
-        int boss = ChooseMechanicalBoss();
-        if (boss == -1)
-            return false;
-
-        SpawnMechanicalBoss(boss);
-        return true;
-    }
 
     private bool ShouldSpawnMechBoss()
     {
         return !Main.dayTime &&
-               BespokeProgression.IsStage(BespokeProgression.MechLock) && // only while the mech lock timer runs
+               Main.hardMode && // the Wall of Flesh has been defeated
+               ProgressionLockSystem.IsActive && // only while the game's timers are running
                !NPC.AnyNPCs(NPCID.TheDestroyer) &&
                !NPC.AnyNPCs(NPCID.Retinazer) &&
                !NPC.AnyNPCs(NPCID.Spazmatism) &&

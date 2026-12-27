@@ -20,13 +20,14 @@ internal class BossPausePeriod : GlobalNPC
         { NPCID.CultistBoss,       60 * 60 },
         { NPCID.SkeletronHead,     60 * 60 },
         { NPCID.WallofFlesh,       60 * 60 },
+        { NPCID.Golem,       60 * 60 },
     };
 
     // Optional extra conditions
     private static readonly Dictionary<int, Func<bool>> PauseConditions = new()
     {
-        // Wall of Flesh is only paused until it has been defeated once
         { NPCID.WallofFlesh, () => !Main.hardMode },
+        { NPCID.Golem, () => !NPC.downedGolemBoss },
     };
 
     private int _pauseTimer;

@@ -1,4 +1,4 @@
-using PvPAdventure.Common.BespokeTimer;
+using PvPAdventure.Common.ProgressionLock;
 using PvPAdventure.Content.Items.BiomeKeyMolds;
 using PvPAdventure.Content.Portals;
 using PvPAdventure.Core.Config;
@@ -224,9 +224,9 @@ public static class AdventureDropDatabase
             case NPCID.Mothron:
                 foreach (var drop in drops)
                 {
-                    ModifyDropRate(drop, ItemID.BrokenHeroSword, 1, 2);
-                    ModifyDropRate(drop, ItemID.TheEyeOfCthulhu, 1, 2);
-                    ModifyDropRate(drop, ItemID.MothronWings, 1, 6);
+                    ModifyDropRate(drop, ItemID.BrokenHeroSword, 1, 1);
+                    ModifyDropRate(drop, ItemID.TheEyeOfCthulhu, 1, 1);
+                    ModifyDropRate(drop, ItemID.MothronWings, 1, 3);
                 }
                 break;
 
@@ -711,7 +711,7 @@ public static class AdventureDropDatabase
             case NPCID.TheDestroyer:
                 npcLoot.RemoveWhere(drop =>
                     (drop is CommonDrop commonDrop && commonDrop.itemId == ItemID.HallowedBar));
-                npcLoot.Add(ItemDropRule.Common(ItemID.HallowedBar, 1, 20, 30));
+                npcLoot.Add(ItemDropRule.Common(ItemID.HallowedBar, 1, 24, 30));
 
                 // Remove existing soul drops
                 npcLoot.RemoveWhere(drop =>
@@ -722,7 +722,7 @@ public static class AdventureDropDatabase
             case NPCID.SkeletronPrime:
                 npcLoot.RemoveWhere(drop =>
                     (drop is CommonDrop commonDrop && commonDrop.itemId == ItemID.HallowedBar));
-                npcLoot.Add(ItemDropRule.Common(ItemID.HallowedBar, 1, 20, 30));
+                npcLoot.Add(ItemDropRule.Common(ItemID.HallowedBar, 1, 24, 30));
 
                 npcLoot.RemoveWhere(drop =>
                     (drop is CommonDrop commonDrop && commonDrop.itemId == ItemID.SoulofFright));
@@ -735,7 +735,7 @@ public static class AdventureDropDatabase
 
                 npcLoot.Add(ItemDropRule.ByCondition(
                     new Conditions.LegacyHack_IsBossAndNotExpert(),
-                    ItemID.HallowedBar, 1, 20, 30));
+                    ItemID.HallowedBar, 1, 24, 30));
 
                 npcLoot.Add(ItemDropRule.ByCondition(
                     new Conditions.LegacyHack_IsBossAndNotExpert(),

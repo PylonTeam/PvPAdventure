@@ -1,6 +1,5 @@
 ﻿using Microsoft.Xna.Framework;
 using PvPAdventure.Common.Game;
-using PvPAdventure.Core.Config;
 using System;
 using System.Collections.Generic;
 using Terraria;
@@ -43,14 +42,6 @@ internal static class DebugStats
             !isHardmode ? "not Hardmode" :
                             "no mech boss")})";
 
-        var cfg = ModContent.GetInstance<ServerConfig>()?.WorldGeneration;
-        int seedDen = cfg?.ChlorophyteGrowChanceModifier ?? 0;
-        int spreadN = cfg?.ChlorophyteSpreadChanceModifier ?? 0;
-        int limit = cfg?.ChlorophyteGrowLimitModifier ?? 0;
-
-        float seedChance = seedDen > 0 ? 1f / seedDen : 0f;
-        float spreadChance = spreadN > 1 ? (spreadN - 1f) / spreadN : 0f;
-
         return [
             $"Can spawn: {spawnStatus}",
             $"Hardmode: {isHardmode}",
@@ -61,9 +52,6 @@ internal static class DebugStats
             $"Deep jungle grass: {DebugChlorophyteScan.LastDeepJungleGrass}",
             $"Mud: {DebugChlorophyteScan.LastMud}",
             $"Scan progress: {DebugChlorophyteScan.ScanProgress:P0}",
-            $"Seed chance: {seedChance:P2} (1/{seedDen})",
-            $"Spread chance: {spreadChance:P0}",
-            $"Limit modifier: {limit}",
         ];
     }
 
