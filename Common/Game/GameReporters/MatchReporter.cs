@@ -288,7 +288,7 @@ internal static class MatchReporter
             DateTime.SpecifyKind(completedMatch.EndUtc, DateTimeKind.Utc),
             GameMode,
             players,
-            new Dictionary<string, string>(), // Tavernkeep requires metrics; an empty object adds no metric rows.
+            new Dictionary<string, string> { ["assists_tracked"] = "true" },
             BuildTeamsList(completedMatch.Teams, completedMatch.Players.Values),
             null)
         {

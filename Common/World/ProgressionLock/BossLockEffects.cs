@@ -20,8 +20,8 @@ public class BossLockEffects : ModSystem
         npcType is NPCID.WallofFlesh or NPCID.Plantera;
     public static bool IsNpcLocked(int npcType) => npcType switch
     {
-        NPCID.WallofFlesh => ProgressionLockSystem.WallOfFleshLocked,
-        NPCID.Plantera => ProgressionLockSystem.PlanteraLocked,
+        NPCID.WallofFlesh => ProgressionLockSystem.IsActive && ProgressionLockSystem.WallOfFleshLocked,
+        NPCID.Plantera => ProgressionLockSystem.IsActive && ProgressionLockSystem.PlanteraLocked,
         _ => false
     };
 
@@ -102,7 +102,7 @@ public class BossLockEffects : ModSystem
     }
     public override void PostUpdateEverything()
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient)
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ProgressionLockSystem.IsActive)
             return;
 
         bool changed = false;
