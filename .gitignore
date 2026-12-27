@@ -6,6 +6,5 @@
 /bin
 /obj
 
-# Ignore tests and docs folders
-/Tests
+# Ignore docs folder
 /Docs
