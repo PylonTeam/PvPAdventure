@@ -39,13 +39,13 @@ internal sealed class RacePeriodTrailSettings
         CustomColor = new Color(180, 140, 255),
         ColorSaturation = 1f,
 
-        // The wake is spaced in world pixels and fades over 200 ms at 60 updates per second.
+        // The wake is spaced in world pixels and fades over about 267 ms at 60 updates per second.
         WakeSpacingPixels = 4f,
-        WakeLengthPixels = 64f,
-        WakeLifetimeTicks = 12,
+        WakeLengthPixels = 80f,
+        WakeLifetimeTicks = 16,
         WakeWidthPixels = 8.5f,
         WakeOpacity = 0.65f,
-        WakeEchoOpacity = 0.14f,
+        WakeEchoOpacity = 0.55f,
         PoweredEchoOpacity = 0.22f,
         MovementThreshold = 0.3f,
         FullIntensitySpeed = 8f,

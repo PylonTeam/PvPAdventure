@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
+using System.Collections.Generic;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -66,6 +67,7 @@ public sealed class RacePeriodVisuals : ModPlayer
 
         bool hasCustom = race.TryGetSpriteSheet(out RacePeriodSpriteSheet spriteSheet);
         UpdateTrail(hasCustom ? spriteSheet : null);
+        SpawnSparkle();
         if (!hasCustom)
         {
             ResetSpriteAnimation();
@@ -139,6 +141,21 @@ public sealed class RacePeriodVisuals : ModPlayer
         wake.Record(Main.GameUpdateCount, Player.position, anchor, Player.velocity.Y != 0f, settings);
     }
 
+    private void SpawnSparkle()
+    {
+        if (Main.dedServ || Main.gameMenu || Player.ghost || Player.invis || Main.rand.Next(12) != 0)
+            return;
+
+        Color team = Player.team > 0 && Player.team < Main.teamColor.Length
+            ? Main.teamColor[Player.team] : Color.White;
+        Vector2 position = Player.Center + Main.rand.NextVector2Circular(18f, 20f);
+        Vector2 velocity = Player.velocity * 0.12f + new Vector2(Main.rand.NextFloat(-0.25f, 0.25f), -0.4f);
+        Dust sparkle = Dust.NewDustPerfect(position, DustID.FireworksRGB, velocity, 80,
+            Color.Lerp(team, Color.White, 0.3f), Main.rand.NextFloat(0.55f, 0.85f));
+        sparkle.noGravity = true;
+        sparkle.noLight = true;
+    }
+
     internal void TriggerPoweredJumpTrail() => wake.TriggerPoweredJump(Main.GameUpdateCount);
 
     internal void DrawTrail(ref PlayerDrawSet drawInfo, int start)
@@ -199,11 +216,52 @@ internal sealed class RacePeriodMountLayer : PlayerDrawLayer
             drawInfo.DrawDataCache[i] = part;
         }
 
+        int bodyCount = drawInfo.DrawDataCache.Count - start;
         if (drawInfo.drawPlayer.TryGetModPlayer(out RacePeriodVisuals visuals))
             visuals.DrawTrail(ref drawInfo, start);
 
+        int bodyStart = drawInfo.DrawDataCache.Count - bodyCount;
+        AppendShimmer(ref drawInfo, bodyStart, bodyCount);
+
         // Send only the finished animal silhouette to the shared glow pass.
         RacePeriodGhostShader.AppendGlow(ref drawInfo, start);
+    }
+
+    private static void AppendShimmer(ref PlayerDrawSet drawInfo, int start, int count)
+    {
+        if (count == 0)
+            return;
+
+        Player player = drawInfo.drawPlayer;
+        Color team = player.team > 0 && player.team < Main.teamColor.Length
+            ? Main.teamColor[player.team] : Color.White;
+        float wave = RacePeriodPulse.GetWave(player);
+        float radius = MathHelper.Lerp(1.5f, 4f, wave);
+        float opacity = MathHelper.Lerp(0.08f, 0.15f, wave);
+        List<DrawData> shimmer = new(count * 6);
+        for (int i = 0; i < count; i++)
+        {
+            DrawData source = drawInfo.DrawDataCache[start + i];
+            if (source.texture is null || source.useDestinationRectangle || source.color.A == 0)
+                continue;
+
+            Texture2D mask = RacePeriodTrailTextures.Mask(source.texture);
+            if (mask is null)
+                continue;
+
+            for (int j = 0; j < 6; j++)
+            {
+                float angle = MathHelper.TwoPi * j / 6f;
+                DrawData copy = source;
+                copy.texture = mask;
+                copy.position += new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+                copy.color = Color.Lerp(team, Color.White, 0.2f) * (opacity * source.color.A / 255f);
+                copy.shader = 0;
+                shimmer.Add(copy);
+            }
+        }
+
+        drawInfo.DrawDataCache.InsertRange(start, shimmer);
     }
 
     private static void DrawAnimal(ref PlayerDrawSet drawInfo)

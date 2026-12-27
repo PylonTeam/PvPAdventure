@@ -11,8 +11,8 @@ internal static class RacePeriodPulse
     private const float BrightHoldSeconds = 0.6f;
     private const float PeriodSeconds = 2f * FadeSeconds + BrightHoldSeconds;
     private const float PlayerPhaseOffsetSeconds = 0.31f;
-    internal const float DimBodyOpacity = 0.25f;
-    internal const float BrightBodyOpacity = 0.90f;
+    internal const float DimBodyOpacity = 0.35f;
+    internal const float BrightBodyOpacity = 0.50f;
 
     internal static float GetOutlineOpacity(float wave) => MathHelper.Lerp(0.5f, 1f, wave);
 

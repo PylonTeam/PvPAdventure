@@ -12,6 +12,7 @@ internal sealed class RacePeriodTrail
 {
     private const int Capacity = 65;
     private const int PoseCapacity = 24;
+    private const int PoseIntervalTicks = 3;
     private const int PoweredBoostTicks = 18;
     private const float TeleportDistance = 192f;
     private const float AnchorJumpDistance = 16f;
@@ -157,7 +158,8 @@ internal sealed class RacePeriodTrail
         float maxWidth = Bound(settings.WakeWidthPixels, 8.5f, 0.25f, 16f)
             * (MathHelper.Lerp(0.85f, 1.08f, breath) + powered * 0.5f);
         float opacity = (Bound(settings.WakeOpacity, 0.65f, 0f, 1f) + powered * 0.45f) * pulse;
-        float echoOpacity = (Bound(settings.WakeEchoOpacity, 0.14f, 0f, 1f) + powered * 0.22f) * pulse;
+        float echoOpacity = (Bound(settings.WakeEchoOpacity, 0.14f, 0f, 1f) + powered * 0.22f)
+            * MathHelper.Lerp(0.85f, 1.15f, breath);
 
         AddEchoes(tick, screenPosition, team, settings, lifetime, maxLength, fullSpeed, airStrength, rise, echoOpacity);
         int firstStrip = strips.Count;
@@ -219,9 +221,10 @@ internal sealed class RacePeriodTrail
 
     private void CapturePose(ref PlayerDrawSet drawInfo, int start, ulong tick, Color lighting)
     {
-        // Only record a fresh movement sample, even if multiple world passes draw the player.
+        // Space poses in time and avoid duplicate captures from multiple world draw passes.
         if (tick < head.Tick || tick - head.Tick > 1 ||
-            (poseCount > 0 && PoseAt(poseCount - 1).Point.Tick == head.Tick))
+            (poseCount > 0 && (head.Tick <= PoseAt(poseCount - 1).Point.Tick ||
+                head.Tick - PoseAt(poseCount - 1).Point.Tick < PoseIntervalTicks)))
             return;
 
         poses ??= new WakePose[PoseCapacity];
@@ -270,12 +273,13 @@ internal sealed class RacePeriodTrail
 
             float taper = (1f - age / lifetime) * (1f - distance / maxLength);
             float separation = Math.Clamp(distance / 12f, 0f, 1f);
-            float alpha = opacity * taper * taper * separation * SpeedStrength(pose.Point.Speed, fullSpeed)
+            float alpha = opacity * taper * separation * SpeedStrength(pose.Point.Speed, fullSpeed)
                 * (pose.Point.Airborne ? airStrength : 1f);
             Vector2 offset = Vector2.UnitY * Rise(distance, maxLength, rise) - screenPosition;
             foreach (DrawData source in pose.Layers)
             {
-                Color color = Tint(team, alpha * source.color.A / 255f, settings, pose.Lighting);
+                Color color = Tint(team, alpha * source.color.A / 255f, settings,
+                    Color.Lerp(pose.Lighting, Color.White, 0.5f));
                 if (color.A == 0)
                     continue;
                 DrawData echo = source;
