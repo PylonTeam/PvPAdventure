@@ -1,5 +1,6 @@
 using PvPAdventure.Common.Game.GameReporters;
 using PvPAdventure.Core.Net;
+using PylonMatch.Common.Game;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -79,7 +80,7 @@ internal static class MatchStatsNetHandler
 
         foreach (Player player in Main.ActivePlayers)
         {
-            if ((Team)player.team != Team.None)
+            if ((Team)player.team != Team.None && !GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
                 players.Add(player);
 
             if (players.Count == byte.MaxValue)

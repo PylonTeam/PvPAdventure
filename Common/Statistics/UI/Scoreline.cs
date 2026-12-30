@@ -27,10 +27,14 @@ public class Scoreline : ModSystem
         _ => 1f
     };
 
+    private static IEnumerable<Team> ScoringTeams() => Main.player
+        .Where(player => player?.active == true && (Team)player.team != Team.None &&
+            !GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
+        .Select(player => (Team)player.team).Distinct();
+
     public static Rectangle GetHoverBounds(Rectangle timer)
     {
-        int teams = Main.player.Where(player => player?.active == true && (Team)player.team != Team.None)
-            .Select(player => player.team).Distinct().Count();
+        int teams = ScoringTeams().Count();
         timer.Inflate((teams + 1) / 2 * (int)(50 * Scale), 0);
         timer.Height = System.Math.Max(timer.Height, (int)(30 * Scale));
         return timer;
@@ -51,8 +55,7 @@ public class Scoreline : ModSystem
             float scale = Scale;
             int pointWidth = (int)(50 * scale);
             int pointHeight = (int)(30 * scale);
-            var teams = Main.player.Where(player => player?.active == true && (Team)player.team != Team.None)
-                .Select(player => (Team)player.team).Distinct().OrderBy(team => team).ToArray();
+            var teams = ScoringTeams().OrderBy(team => team).ToArray();
             Rectangle timer = GameTimerUISystem.PanelBounds;
             int leftCount = (teams.Length + 1) / 2;
             float colorModulate = GameTimerUISystem.ColorModulate;

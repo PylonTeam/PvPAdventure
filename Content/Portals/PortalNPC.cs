@@ -6,6 +6,7 @@ using PvPAdventure.Common.Travel;
 using PvPAdventure.Common.Travel.Beds;
 using PvPAdventure.Common.Travel.Portals;
 using PvPAdventure.Core.Config;
+using PylonMatch.Common.Game;
 using System;
 using System.IO;
 using Terraria;
@@ -176,7 +177,9 @@ public sealed class PortalNPC : ModNPC
         if (_lastDamagePlayer >= 0 && _lastDamagePlayer < Main.maxPlayers)
         {
             Player last = Main.player[_lastDamagePlayer];
-            if (last != null && last.active && (Team)last.team != Team.None)
+            if (last != null && last.active && (Team)last.team != Team.None &&
+                !GameIntegration.IsExcludedFromMatchStats(_lastDamagePlayer) &&
+                !GameIntegration.IsExcludedFromMatchStats(OwnerIndex))
             {
                 MatchStatsPlayer.RecordServerStat(last, MatchStatKey.PortalKills);
 

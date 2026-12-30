@@ -1,10 +1,9 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using PvPAdventure.Core.Utilities;
 using PylonMatch.Common.Scoreboard;
 using System;
 using Terraria;
 using Terraria.Enums;
+using Terraria.GameContent;
 using Terraria.ModLoader;
 
 namespace PvPAdventure.Common.Statistics.UI;
@@ -17,25 +16,22 @@ public class AdventureScoreboardHeader : ModSystem
 
     private static void DrawTeamExtra(Rectangle corner, Team team)
     {
-        const float iconSize = 20.625f;
-        const float valueScale = 1.05f;
+        ModContent.GetInstance<PointsManager>().Points.TryGetValue(team, out int points);
+        string label = points == 1 ? "1 point" : $"{points} points";
+        var font = FontAssets.MouseText.Value;
+        float scale = Math.Min(1.38f, (corner.Width - 4f) / font.MeasureString(label).X);
 
-        int points = ModContent.GetInstance<PointsManager>().Points.TryGetValue(team, out int p) ? p : 0;
-        if (Ass.IconPointsSetter is { IsLoaded: true } pointsAsset)
+        // Align the visible glyphs at the fitted scale, excluding the font's line spacing.
+        float top = float.MaxValue, bottom = float.MinValue;
+        foreach (char c in label)
         {
-            Texture2D icon = pointsAsset.Value;
-            float scale = iconSize / Math.Max(icon.Width, icon.Height);
-            Main.spriteBatch.Draw(icon, new Vector2(corner.Center.X, corner.Y + 8f), null,
-                Color.White * .75f, 0f, icon.Size() / 2f, scale, SpriteEffects.None, 0f);
+            if (c == ' ') continue;
+            var glyph = font.SpriteCharacters.TryGetValue(c, out var sprite) ? sprite : font.DefaultCharacterData;
+            top = Math.Min(top, glyph.Padding.Y);
+            bottom = Math.Max(bottom, glyph.Padding.Y + glyph.Glyph.Height);
         }
 
-        Utils.DrawBorderString(Main.spriteBatch, points.ToString(),
-            new Vector2(corner.Center.X, corner.Y + 14f), Color.White, valueScale, .5f, 0f);
-
-        if (corner.Contains(ScoreboardTeamHeader.Cursor))
-        {
-            Main.LocalPlayer.mouseInterface = true;
-            Main.instance.MouseText($"{points} points");
-        }
+        Vector2 position = new(corner.Center.X, corner.Center.Y - (top + bottom) * .5f * scale);
+        Utils.DrawBorderString(Main.spriteBatch, label, position, Color.White, scale, .5f);
     }
 }

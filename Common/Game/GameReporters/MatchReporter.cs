@@ -1,6 +1,7 @@
 using Pylon.Common.MainMenu.API;
 using Pylon.Common.MainMenu.API.MatchHistory;
 using PylonMatch.Common.EndScreen;
+using PylonMatch.Common.Game;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -147,7 +148,8 @@ internal static class MatchReporter
 
         foreach (Player player in Main.ActivePlayers)
         {
-            if (player?.active != true || (Team)player.team == Team.None)
+            if (player?.active != true || (Team)player.team == Team.None ||
+                GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
                 continue;
 
             if (!PylonService.TryGetSteamId(player, out ulong steamId) ||
@@ -230,7 +232,8 @@ internal static class MatchReporter
             CleanReason(reason, "Tavernkeep did not confirm the gem update."));
 
         foreach (Player player in Main.ActivePlayers)
-            if (player?.active == true && (Team)player.team != Team.None)
+            if (player?.active == true && (Team)player.team != Team.None &&
+                !GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
                 QueueGemResult(presentationKey, player.whoAmI, result);
     }
 
@@ -285,7 +288,7 @@ internal static class MatchReporter
             DateTime.SpecifyKind(completedMatch.EndUtc, DateTimeKind.Utc),
             GameMode,
             players,
-            new Dictionary<string, string>(), // Tavernkeep requires metrics; an empty object adds no metric rows.
+            new Dictionary<string, string> { ["assists_tracked"] = "true" },
             BuildTeamsList(completedMatch.Teams, completedMatch.Players.Values),
             null)
         {

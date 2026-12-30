@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using Microsoft.Xna.Framework;
+using PvPAdventure.Common.Game;
 using PylonMatch.Common.Game;
 using PylonMatch.Common.Pause;
 using Terraria;
@@ -29,14 +30,15 @@ public class ProgressionLockSystem : ModSystem
 
     public static bool IsProgressionStage(string stageId) => stageId is LockTimer or EndTimer or OvertimeTimer;
 
-    public static bool IsOvertime => GameSession.Instance.StageId == OvertimeTimer;
+    public static bool IsOvertime => IsStage(OvertimeTimer);
 
     public static string OvertimeText =>
         IsOvertime ? "-" + GameTimerUISystem.FormatTime(OvertimeTicks / 60 * 60) : null;
 
-    public static bool IsActive => IsProgressionStage(GameSession.Instance.StageId);
+    public static bool IsActive => GameSession.Instance is { IsRunning: true, SelectedEvent: GameManager } session
+        && IsProgressionStage(session.StageId);
 
-    public static bool IsStage(string stageId) => GameSession.Instance.StageId == stageId;
+    public static bool IsStage(string stageId) => IsActive && GameSession.Instance.StageId == stageId;
     public static LockTarget CurrentTarget =>
         !Main.hardMode ? LockTarget.WallOfFlesh
         : !NPC.downedPlantBoss ? LockTarget.Plantera
@@ -63,7 +65,8 @@ public class ProgressionLockSystem : ModSystem
 
         // Plantera fell before the lock timer ran out: whatever is left of it goes onto the end timer.
         _owner = owner;
-        int endTicks = ProgressionLockSettings.EndOfGame + Math.Max(0, GameSession.Instance.RemainingTicks);
+        int endTicks = Math.Min(GameSession.MaxDurationTicks,
+            ProgressionLockSettings.EndOfGame + Math.Max(0, GameSession.Instance.RemainingTicks));
         int endMinutes = (int)Math.Round(endTicks / 3600.0);
 
         BroadcastMessage($"Plantera has been defeated. The game ends in {endMinutes} minutes.", new Color(255, 102, 255));
