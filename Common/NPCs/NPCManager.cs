@@ -147,7 +147,28 @@ public class NPCRules : GlobalNPC
             return;
         }
 
+        // Phase 2: the detached Golem head may only aggro the player the body is aggroed on.
+        if (self.type == NPCID.GolemHeadFree && TryCopyGolemBodyTarget(self))
+            return;
+
         orig(self, facetarget);
+    }
+
+    private static bool TryCopyGolemBodyTarget(NPC head)
+    {
+        if (NPC.golemBoss < 0)
+            return false;
+
+        NPC body = Main.npc[NPC.golemBoss];
+        if (!body.active || body.type != NPCID.Golem || body.target < 0 || body.target >= Main.maxPlayers)
+            return false;
+
+        if (head.target != body.target)
+            head.netUpdate = true;
+
+        head.target = body.target;
+        head.targetRect = Main.player[head.target].Hitbox;
+        return true;
     }
 
     private bool OnNPCShouldEmpressBeEnraged(On_NPC.orig_ShouldEmpressBeEnraged orig)
