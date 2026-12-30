@@ -12,6 +12,7 @@ using PylonMatch.Common.Game;
 using System;
 using System.Collections.Generic;
 using Terraria;
+using Terraria.Enums;
 using Terraria.Localization;
 using Terraria.ModLoader;
 namespace PvPAdventure.Common.Game;
@@ -31,6 +32,30 @@ public sealed class GameManager : GameEvent, IGameCountdownPresentation
     public override bool UsesStartCountdownInput => true;
     public override IReadOnlyList<GameOption> ManagerOptions =>
         [.. ProgressionLockOptions.Options, .. TeamPointsSettings.Options];
+
+    // The local manager also creates texture icons and uses a client-only score request.
+    // On the server, commit through the same authoritative timer and points handlers.
+    public override IReadOnlyList<GameServerSetting> ServerSettings
+    {
+        get
+        {
+            GameServerSetting Timer(string id, string label, int index) =>
+                new(id, label, (int)ProgressionLockSettings.GetSeconds(index), !Session.IsRunning,
+                    seconds => ProgressionLockSettings.Request(index, seconds * 60));
+            List<GameServerSetting> settings =
+            [
+                Timer("lock", "Lock timer", ProgressionLockSettings.LockTimerIndex),
+                Timer("finish", "End of game", ProgressionLockSettings.EndOfGameIndex)
+            ];
+            PointsManager points = ModContent.GetInstance<PointsManager>();
+            foreach (Team team in Enum.GetValues<Team>())
+                if (team != Team.None)
+                    settings.Add(new($"team_{(int)team}", $"{team} team", points.Points.GetValueOrDefault(team),
+                        true, score => points.SetTeamPoints(team, score)));
+            return settings;
+        }
+    }
+
     public override Rectangle GetTimerHoverBounds(Rectangle panel) => Scoreline.GetHoverBounds(panel);
     public Phase CurrentPhase => !IsSelected ? Phase.Inactive : Session.IsPlaying ? Phase.Playing : Phase.Waiting;
     public enum Phase { Waiting, Playing, Inactive }
