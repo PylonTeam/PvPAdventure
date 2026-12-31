@@ -59,6 +59,9 @@ public class PvPAdventure : Mod
             case AdventurePacketIdentifier.AnglerQuest:
                 Common.Fishing.AnglerQuestSystem.HandlePacket(reader, whoAmI);
                 break;
+            case AdventurePacketIdentifier.TempleChest:
+                Common.World.TempleChestSystem.HandlePacket(reader, whoAmI);
+                break;
             case (AdventurePacketIdentifier)ProgressionLockSettings.PacketId:
                 ProgressionLockSettings.HandlePacket(reader, whoAmI);
                 break;
