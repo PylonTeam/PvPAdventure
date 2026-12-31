@@ -87,12 +87,6 @@ public sealed class ShakingChestSystem : ModSystem
             EnsureExists();
     }
 
-    public override void PostWorldGen()
-    {
-        if (Main.netMode != NetmodeID.MultiplayerClient && ModContent.GetInstance<GameManager>().IsSelected)
-            Spawn();
-    }
-
     public override void PostUpdateTime()
     {
         if (Main.netMode == NetmodeID.MultiplayerClient)
