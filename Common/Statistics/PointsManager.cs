@@ -34,6 +34,14 @@ public class PointsManager : ModSystem
     public IReadOnlyDictionary<Team, int> Points => _points;
     public IReadOnlyDictionary<Team, ISet<short>> DownedNpcs => _downedNpcs;
 
+    internal static IEnumerable<Team> ScoringTeams() => Main.player
+        .Where(player => player?.active == true && (Team)player.team != Team.None &&
+            !GameIntegration.IsExcludedFromMatchStats(player.whoAmI))
+        .Select(player => (Team)player.team).Distinct();
+
+    internal static List<short> DisplayedBosses() => BossScoreboard.Order(BossDisplaySettings.Order,
+        NPCLoader.NPCCount, BossDisplaySettings.OnlyDisplayWorldEvilBoss, WorldGen.crimson);
+
     public override void Load()
     {
         if (!Main.dedServ)
@@ -320,20 +328,8 @@ public class PointsManager : ModSystem
             const int bossHeadTeamIconVisualSeparatorYOffset = 28;
             var teamIconsTexture = TextureAssets.Pvp[1].Value;
 
-            var bosses = BossDisplaySettings.Order
-                // Remove invalid/unloaded NPCs
-                .Where(id => id != -1)
-                .ToList();
+            var bosses = DisplayedBosses();
             var numberOfBosses = bosses.Count;
-
-            var onlyDisplayWorldEvilBoss = BossDisplaySettings.OnlyDisplayWorldEvilBoss &&
-                                           bosses.Contains(NPCID.EaterofWorldsHead) &&
-                                           bosses.Contains(NPCID.BrainofCthulhu);
-
-            // We might have both evil bosses in this list, but we actually just want to display the one that
-            // pertains to this world.
-            if (onlyDisplayWorldEvilBoss)
-                numberOfBosses -= 1;
 
             // FIXME: The left and right padding visually based on the team icons is somewhat off
             //        (too much right padding from team icon)
@@ -363,20 +359,13 @@ public class PointsManager : ModSystem
 
             foreach (var bossId in bosses)
             {
-                if (onlyDisplayWorldEvilBoss)
-                {
-                    if (bossId == NPCID.BrainofCthulhu && !WorldGen.crimson ||
-                        bossId == NPCID.EaterofWorldsHead && WorldGen.crimson)
-                        continue;
-                }
-
                 // FIXME: Stupid hack for Golem head texture
                 var headId = NPCID.Sets.BossHeadTextures[bossId == NPCID.Golem ? NPCID.GolemHead : bossId];
 
                 var hasAnyTeamDownedThisBoss = pointsManager
                     .DownedNpcs
                     .Values
-                    .Any(downedNpcs => downedNpcs.Contains(bossId));
+                    .Any(downedNpcs => BossScoreboard.Completed(downedNpcs, bossId));
 
                 // If we don't have a texture, we just won't render one, but we'll keep the gap and indicators.
                 if (headId != -1)
@@ -391,7 +380,7 @@ public class PointsManager : ModSystem
                     if (team == Team.None)
                         continue;
 
-                    if (!pointsManager.DownedNpcs[team].Contains(bossId))
+                    if (!BossScoreboard.Completed(pointsManager.DownedNpcs[team], bossId))
                         continue;
 
                     Main.spriteBatch.Draw(teamIconsTexture, nextTeamIconPosition,

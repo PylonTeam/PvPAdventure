@@ -33,6 +33,8 @@ public class PvPFrameworkIntegration : ModSystem
         RacePeriodRules.MountTypeProvider = static player =>
             player.GetModPlayer<SpiritAnimalPlayer>().MountType;
         RacePeriodRules.SpriteSheetProvider = ResolveSpiritAnimalSpriteSheet;
+        SpiritAnimalPlayer.RacingProvider = static player =>
+            player.GetModPlayer<RacePeriodPlayer>().IsRacing;
         // Award team points when a team lands the killing blow on a boss/scoring NPC.
         PvPFramework.Common.Combat.TeamBoss.TeamBossNPC.NpcKilledByPlayer += AwardNpcKill;
         PvPFramework.Common.Combat.TeamBoss.TeamBossNPC.BossDamageDealt += RecordBossDamage;
@@ -47,6 +49,7 @@ public class PvPFrameworkIntegration : ModSystem
         ScoreboardPlayerInfoService.RowsProvider = null;
         RacePeriodRules.MountTypeProvider = null;
         RacePeriodRules.SpriteSheetProvider = null;
+        SpiritAnimalPlayer.RacingProvider = null;
     }
 
     private static RacePeriodSpriteSheet? ResolveSpiritAnimalSpriteSheet(Player player)

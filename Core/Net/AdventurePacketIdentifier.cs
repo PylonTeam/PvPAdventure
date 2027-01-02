@@ -12,4 +12,5 @@ public enum AdventurePacketIdentifier : byte
     ShakingChest,
     TeamPoints,
     AnglerQuest,
+    TempleChest,
 }

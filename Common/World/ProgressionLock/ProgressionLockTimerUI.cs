@@ -14,16 +14,8 @@ public static class ProgressionLockTimerUI
 {
     public static void Draw(Rectangle panel, float opacity)
     {
-        if (!ProgressionLockSystem.IsStage(ProgressionLockSystem.LockTimer))
-            return;
-
-        int boss = ProgressionLockSystem.CurrentTarget switch
-        {
-            ProgressionLockSystem.LockTarget.WallOfFlesh => NPCID.WallofFlesh,
-            ProgressionLockSystem.LockTarget.Plantera => NPCID.Plantera,
-            _ => -1
-        };
-        if (boss < 0)
+        int boss = ProgressionLockSystem.LockBoss;
+        if (boss == 0)
             return;
 
         const int iconSize = 34;
