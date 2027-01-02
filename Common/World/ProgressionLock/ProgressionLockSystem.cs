@@ -43,6 +43,14 @@ public class ProgressionLockSystem : ModSystem
         !Main.hardMode ? LockTarget.WallOfFlesh
         : !NPC.downedPlantBoss ? LockTarget.Plantera
         : LockTarget.None;
+
+    internal static int LockBoss => !IsStage(LockTimer) ? 0 : CurrentTarget switch
+    {
+        LockTarget.WallOfFlesh => NPCID.WallofFlesh,
+        LockTarget.Plantera => NPCID.Plantera,
+        _ => 0
+    };
+
     public static void Begin(GameEvent owner)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient)
